@@ -242,9 +242,24 @@
   }
 
   /* ---------- bridge callbacks ---------- */
+  function ttsLine(info) {
+    var el = document.getElementById('ttsLine');
+    if (!el) return;
+    var d = null;
+    try { d = JSON.parse(info); } catch (e) { return; }
+    var txt;
+    if (d.synthResult === 0 && d.fileBytes > 0) txt = 'الصوت العربي: شغال';
+    else if (d.available === -1) txt = 'الصوت العربي: محتاج تنزيل حزمة';
+    else if (d.available === -2) txt = 'الصوت العربي: مش مدعوم على الجهاز';
+    else if (d.error) txt = 'الصوت العربي: مش متاح';
+    else txt = 'الصوت العربي: بيتم الفحص';
+    el.textContent = txt;
+  }
+
   window.RafikApp = {
     reply: function (text) { hideTyping(); busy = false; addMsg('bot', text); },
-    fail: function (msg) { hideTyping(); busy = false; addMsg('bot', msg || errText(0)); }
+    fail: function (msg) { hideTyping(); busy = false; addMsg('bot', msg || errText(0)); },
+    tts: function (info) { ttsLine(info); }
   };
 
   /* ---------- ui wiring ---------- */
@@ -331,6 +346,10 @@
 
     if (!bridge && !PROXY && !localStorage.getItem(KEYSTORE)) showSetup();
     if (!bridge) countHit();
+
+    if (bridge && bridge.getTtsInfo) {
+      try { var ti = bridge.getTtsInfo(); if (ti) ttsLine(ti); } catch (e) {}
+    }
 
     var shot = params.get('shot');
     if (shot) {
