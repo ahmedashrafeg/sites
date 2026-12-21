@@ -151,6 +151,12 @@
   }
 
   /* ---------- api ---------- */
+  function asciiJson(o) {
+    return JSON.stringify(o).replace(/[\u007f-\uffff]/g, function (c) {
+      return '\\u' + ('0000' + c.charCodeAt(0).toString(16)).slice(-4);
+    });
+  }
+
   function historyForApi() {
     var out = [], start = Math.max(0, msgs.length - 16);
     for (var i = start; i < msgs.length; i++) {
@@ -237,7 +243,7 @@
     input.value = '';
     autosize();
     showTyping();
-    if (bridge) bridge.send(SYS, JSON.stringify(historyForApi()));
+    if (bridge) bridge.send(asciiJson({ sys: SYS, contents: historyForApi() }));
     else webSend(text);
   }
 
@@ -257,7 +263,12 @@
   }
 
   window.RafikApp = {
-    reply: function (text) { hideTyping(); busy = false; addMsg('bot', text); },
+    reply: function (text) {
+      hideTyping(); busy = false; addMsg('bot', text);
+      if (bridge && bridge.getDiag) {
+        try { var dg = bridge.getDiag(); var dgEl = document.getElementById('diagLine'); if (dgEl) dgEl.textContent = 'آخر رد: ' + dg; } catch (e) {}
+      }
+    },
     fail: function (msg) { hideTyping(); busy = false; addMsg('bot', msg || errText(0)); },
     tts: function (info) { ttsLine(info); }
   };
@@ -347,6 +358,9 @@
     if (!bridge && !PROXY && !localStorage.getItem(KEYSTORE)) showSetup();
     if (!bridge) countHit();
 
+    if (bridge && bridge.getDiag) {
+      try { var dg = bridge.getDiag(); if (dg && dg !== '{}') { var dgEl = document.getElementById('diagLine'); if (dgEl) dgEl.textContent = 'آخر رد: ' + dg; } } catch (e) {}
+    }
     if (bridge && bridge.getTtsInfo) {
       try { var ti = bridge.getTtsInfo(); if (ti) ttsLine(ti); } catch (e) {}
     }
