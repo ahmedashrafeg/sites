@@ -211,3 +211,14 @@ html[data-theme="dark"] .sheet-head .t2{color:#F3D8AF;}
   .messages{max-width:640px;margin:0 auto;width:100%;}
   .composer{padding-left:max(12px,calc(50vw - 330px));padding-right:max(12px,calc(50vw - 330px));}
 }
+
+/* video delivery bubble */
+.vid-actions{display:flex;gap:8px;margin-top:11px;flex-wrap:wrap;}
+.vid-btn{
+  border:0;border-radius:14px;padding:10px 15px;font-family:inherit;font-weight:700;font-size:14.5px;
+  background:linear-gradient(135deg,#F9BC55,#E58E0C);color:#fff;cursor:pointer;
+  box-shadow:0 4px 14px rgba(224,138,16,.28);transition:transform .14s ease;
+}
+.vid-btn:active{transform:scale(.95);}
+.vid-btn.ghost{background:transparent;color:var(--honey-deep);border:1.5px solid var(--chip-line);box-shadow:none;}
+html[data-theme="dark"] .vid-btn.ghost{color:#FFC15E;border-color:#3A2C1C;}
