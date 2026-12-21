@@ -99,6 +99,21 @@
     b.className = 'bubble';
     b.innerHTML = linkify(m.text);
     wrap.appendChild(b);
+    if (m.video) {
+      var row = document.createElement('div');
+      row.className = 'vid-actions';
+      var play = document.createElement('button');
+      play.className = 'vid-btn';
+      play.textContent = 'شغّل الفيديو';
+      play.addEventListener('click', function () { openUrl(m.video); });
+      var dl = document.createElement('button');
+      dl.className = 'vid-btn ghost';
+      dl.textContent = 'نزّل الفيديو';
+      dl.addEventListener('click', function () { openUrl(m.video); });
+      row.appendChild(play);
+      row.appendChild(dl);
+      wrap.appendChild(row);
+    }
     var meta = document.createElement('div');
     meta.className = 'meta';
     meta.textContent = m.time || now();
@@ -142,8 +157,8 @@
     $('statusText').textContent = 'متصل';
   }
 
-  function addMsg(role, text) {
-    msgs.push({ role: role, text: text, time: now() });
+  function addMsg(role, text, video) {
+    msgs.push({ role: role, text: text, time: now(), video: video || null });
     save();
     if (msgs.length === 1) { messages.innerHTML = ''; }
     messages.appendChild(bubble(msgs[msgs.length - 1]));
@@ -233,6 +248,31 @@
       var code = /HTTP (\d+)/.exec(e.message || '');
       addMsg('bot', errText(code ? parseInt(code[1], 10) : 0));
     });
+  }
+
+  var seenOut = {};
+  try { seenOut = JSON.parse(localStorage.getItem('rafik.outbox') || '{}'); } catch (e) {}
+  function markOut(id) {
+    seenOut[id] = 1;
+    try { localStorage.setItem('rafik.outbox', JSON.stringify(seenOut)); } catch (e) {}
+  }
+  function pollInbox() {
+    if (!PROXY) return;
+    fetch(PROXY + '/inbox', { headers: { 'X-Device': deviceId() } })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        var list = (j && j.messages) || [];
+        for (var i = 0; i < list.length; i++) {
+          var m = list[i];
+          fetch(PROXY + '/inbox/' + m.id + '/seen', { method: 'POST', headers: { 'X-Device': deviceId() } }).catch(function () {});
+          if (seenOut[m.id]) continue;
+          markOut(m.id);
+          var text = m.title || (m.type === 'video' ? 'الفيديو جاهز' : 'رسالة من أحمد');
+          if (m.note) text += '\n' + m.note;
+          addMsg('bot', text, m.type === 'video' ? m.url : null);
+        }
+      })
+      .catch(function () {});
   }
 
   function send(text) {
@@ -361,6 +401,9 @@
     if (bridge && bridge.getDiag) {
       try { var dg = bridge.getDiag(); if (dg && dg !== '{}') { var dgEl = document.getElementById('diagLine'); if (dgEl) dgEl.textContent = 'آخر رد: ' + dg; } } catch (e) {}
     }
+    pollInbox();
+    setInterval(pollInbox, 30000);
+
     if (bridge && bridge.getTtsInfo) {
       try { var ti = bridge.getTtsInfo(); if (ti) ttsLine(ti); } catch (e) {}
     }
