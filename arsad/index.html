@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>الهيئة العامة للأرصاد الجوية المصرية — طقس المحافظات</title>
+<meta name="description" content="حالة الطقس اليومية في كل محافظات مصر، توقعات ٧ أيام، تنبيهات، ورادار الأمطار.">
+<meta name="theme-color" content="#0B4F9E">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="الهيئة العامة للأرصاد الجوية المصرية">
+<meta property="og:title" content="الهيئة العامة للأرصاد الجوية المصرية — طقس المحافظات">
+<meta property="og:description" content="طقس كل محافظات مصر، توقعات ٧ أيام، تنبيهات جوية، ورادار الأمطار.">
+<meta property="og:image" content="icons/cover.png">
+<meta name="format-detection" content="telephone=no">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="splash" id="splash">
+  <div class="splash-mark"><img src="icons/emblem-256.png" alt="" width="76" height="76" style="border-radius:16px"></div>
+  <div class="splash-name">الهيئة العامة للأرصاد الجوية المصرية</div>
+  <div class="splash-tag">طقس المحافظات لحظة بلحظة</div>
+  <div class="splash-bar"><i></i></div>
+</div>
+<a class="skip" href="#view">تخطَّ إلى المحتوى</a>
+<div class="app">
+  <header class="appbar" id="appbar"></header>
+  <main class="view" id="view" tabindex="-1"></main>
+  <nav class="tabbar" id="tabbar" aria-label="التنقل الرئيسي"></nav>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<noscript><div style="padding:40px;text-align:center">هذا التطبيق يحتاج تشغيل الجافاسكريبت.</div></noscript>
+<script src="data.js"></script>
+<script src="app.js"></script>
+<script src="metrics.js" defer></script>
+<script>window.INSTALL_ACCENT='#0B4F9E';window.APK_FILE='ema-egypt-weather-v1.1.0.apk';</script>
+<script src="install-ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "name": "الهيئة العامة للأرصاد الجوية المصرية — طقس المحافظات",
+  "short_name": "الأرصاد الجوية المصرية",
+  "description": "حالة الطقس اليومية في كل محافظات مصر، توقعات ٧ أيام، تنبيهات جوية، ورادار الأمطار.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0B4F9E",
+  "theme_color": "#0B4F9E",
+  "categories": ["weather", "news", "education"],
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

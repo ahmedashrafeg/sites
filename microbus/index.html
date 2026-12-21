@@ -1,0 +1,1602 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#14622f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ميكروباص المنوفية">
+<title>ميكروباص المنوفية</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2314622f'/%3E%3Crect x='10' y='20' width='44' height='22' rx='4' fill='%23f4f6ef'/%3E%3Crect x='10' y='30' width='44' height='12' fill='%2314622f'/%3E%3Ccircle cx='20' cy='45' r='5' fill='%23f4f6ef'/%3E%3Ccircle cx='44' cy='45' r='5' fill='%23f4f6ef'/%3E%3C/svg%3E">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#0c2417;
+    font-family:"Noto Naskh Arabic","Droid Arabic Naskh","Tahoma",sans-serif;
+    -webkit-user-select:none;user-select:none;touch-action:none}
+  #gl{position:fixed;inset:0;width:100%;height:100%;display:block;background:#a9c8d8}
+  #hud{position:fixed;inset:0;pointer-events:none;direction:rtl}
+  .chip{display:flex;align-items:center;gap:5px;background:rgba(9,32,20,.62);
+    color:#f2f7f0;border-radius:14px;padding:6px 11px;font-size:15px;font-weight:700;
+    border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(3px)}
+  .chip b{font-size:17px;color:#ffe082}
+  #top{position:absolute;top:calc(8px + env(safe-area-inset-top));right:10px;left:10px;
+    display:flex;gap:7px;align-items:center;justify-content:flex-start;flex-wrap:wrap}
+  #job{position:absolute;top:calc(58px + env(safe-area-inset-top));right:10px;
+    display:flex;align-items:center;gap:9px;background:rgba(9,32,20,.62);
+    border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:7px 12px 7px 9px;
+    color:#eaf3e6;max-width:calc(100% - 150px)}
+  #job.go{border-color:#ffd34d;box-shadow:0 0 0 1px rgba(255,211,77,.35)}
+  #jobName{font-size:16px;font-weight:700;white-space:nowrap}
+  #dist{font-size:14px;color:#ffd34d;font-weight:700;min-width:44px}
+  #arrow{width:0;height:0;border-left:9px solid transparent;border-right:9px solid transparent;
+    border-bottom:16px solid #ffd34d;transform-origin:50% 60%;transition:transform .12s linear}
+  #mapwrap{position:absolute;top:calc(58px + env(safe-area-inset-top));left:10px;
+    width:100px;height:100px;border-radius:14px;overflow:hidden;border:1px solid rgba(255,255,255,.18);
+    background:rgba(9,32,20,.5)}
+  #map{width:100px;height:100px;display:block}
+  #speedbox{position:absolute;bottom:calc(126px + env(safe-area-inset-bottom));left:50%;
+    transform:translateX(-50%);display:flex;align-items:baseline;gap:4px;
+    background:rgba(9,32,20,.5);border-radius:12px;padding:3px 10px;color:#fff}
+  #speed{font-size:20px;font-weight:800}
+  #speedbox span{font-size:11px;opacity:.75}
+  #msg{position:absolute;top:44%;left:0;right:0;text-align:center;font-size:22px;font-weight:800;
+    color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.7);opacity:0;transition:opacity .25s;pointer-events:none}
+  #controls{position:absolute;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom));
+    display:flex;justify-content:space-between;align-items:flex-end;padding:0 14px;pointer-events:none}
+  .pad{display:flex;gap:12px;pointer-events:auto}
+  .btn{width:78px;height:78px;border-radius:50%;border:2px solid rgba(255,255,255,.35);
+    background:rgba(9,32,20,.55);color:#fff;font-size:26px;font-weight:800;display:flex;
+    align-items:center;justify-content:center;line-height:1;backdrop-filter:blur(2px)}
+  .btn:active,.btn.on{background:rgba(28,122,63,.9);border-color:#8ce0a4;transform:scale(.97)}
+  #bGas{width:88px;height:88px;font-size:15px;flex-direction:column;gap:2px}
+  #bBrake{width:70px;height:70px;font-size:14px}
+  .btn small{font-size:11px;font-weight:600;opacity:.85}
+  #pause{position:absolute;top:calc(8px + env(safe-area-inset-top));left:10px;width:40px;height:40px;
+    border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(9,32,20,.6);
+    color:#fff;font-size:16px;pointer-events:auto}
+  .overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;text-align:center;padding:24px;gap:14px;z-index:10;
+    background:radial-gradient(120% 80% at 50% 0%,#1b7a41 0%,#0d2b1b 62%,#08170f 100%);
+    color:#f2f7f0}
+  .overlay.hide{display:none}
+  .overlay h1{margin:0;font-size:34px;font-weight:800;letter-spacing:.5px;
+    text-shadow:0 3px 16px rgba(0,0,0,.55)}
+  .overlay h1 em{display:block;font-style:normal;font-size:14px;font-weight:600;
+    color:#a8e6bd;letter-spacing:2px;margin-top:6px}
+  .overlay p{margin:0;font-size:15px;line-height:1.7;max-width:330px;color:#d6e8db}
+  .cta{margin-top:6px;padding:14px 44px;border-radius:18px;border:0;font-family:inherit;
+    font-size:21px;font-weight:800;color:#08301a;background:linear-gradient(180deg,#ffe082,#ffc53d);
+    box-shadow:0 6px 20px rgba(0,0,0,.4)}
+  .cta:active{transform:translateY(1px)}
+  .how{font-size:13px;color:#b9d8c4;line-height:1.9;background:rgba(255,255,255,.05);
+    border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:10px 14px;max-width:330px}
+  .credit{font-size:13px;color:#9fc9ae;letter-spacing:.5px}
+  .buslogo{width:96px;height:56px;border-radius:10px;background:#f4f6ef;position:relative;
+    box-shadow:0 8px 24px rgba(0,0,0,.4);overflow:hidden}
+  .buslogo:before{content:"";position:absolute;inset:auto 0 0 0;height:26px;background:#1c7a3f}
+  .buslogo:after{content:"";position:absolute;left:12px;right:12px;top:8px;height:10px;
+    background:#2c3f4a;border-radius:2px}
+  .wheels{position:absolute;bottom:-5px;left:14px;width:16px;height:16px;border-radius:50%;
+    background:#1a1a1a;box-shadow:44px 0 0 #1a1a1a}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div id="hud">
+  <div id="top">
+    <div class="chip">💰 <b id="money">0</b> ج.م</div>
+    <div class="chip">👥 <b id="seats">0/4</b></div>
+    <div class="chip">🧾 <b id="trips">0</b> مشوار</div>
+  </div>
+  <div id="job"><div id="arrow"></div><div id="jobName">خد ركاب من: الشهداء</div><div id="dist"></div></div>
+  <div id="mapwrap"><canvas id="map"></canvas></div>
+  <div id="speedbox"><b id="speed">0</b><span>كم/س</span></div>
+  <div id="msg"></div>
+  <button id="pause">⏸</button>
+  <div id="controls">
+    <div class="pad">
+      <button class="btn" id="bLeft">◀</button>
+      <button class="btn" id="bRight">▶</button>
+    </div>
+    <div class="pad">
+      <button class="btn" id="bBrake">فرامل</button>
+      <button class="btn" id="bGas">بنزين<small>⛽</small></button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="start">
+  <div class="buslogo"><div class="wheels"></div></div>
+  <h1>ميكروباص المنوفية<em>الشهداء · شبين الكوم · منوف</em></h1>
+  <p>الميكروباص الأخضر والأبيض بتاع المنوفية. لمّ الركاب من المواقف، وصّلهم مشوارهم، وكل مشوار بفلوس.</p>
+  <button class="cta" id="go">يلا نلعب</button>
+  <div class="how">الدركسيون: يمين وشمال &nbsp;·&nbsp; البنزين والفرامل على اليمين<br>قف عند الموقف عشان الركاب يركبوا</div>
+  <div class="credit">المطور: أحمد الشريف</div>
+</div>
+
+<div class="overlay hide" id="paused">
+  <h1>وقفة صغيرة</h1>
+  <p>المشوار مستنيك.</p>
+  <button class="cta" id="resume">كمّل</button>
+  <div data-instui-zone style="width:min(340px,86vw);margin-top:14px"></div>
+  <div class="credit">المطور: أحمد الشريف</div>
+</div>
+<script>
+/* ==== engine.js ==== */
+/* ميكروباص المنوفية - tiny WebGL1 engine (no dependencies) */
+'use strict';
+
+/* ---------------- mat4 (column major) ---------------- */
+function m4id(o){o[0]=1;o[1]=0;o[2]=0;o[3]=0;o[4]=0;o[5]=1;o[6]=0;o[7]=0;o[8]=0;o[9]=0;o[10]=1;o[11]=0;o[12]=0;o[13]=0;o[14]=0;o[15]=1;return o;}
+function m4new(){return m4id(new Float32Array(16));}
+function m4mul(o,a,b){
+  var a00=a[0],a01=a[1],a02=a[2],a03=a[3];
+  var a10=a[4],a11=a[5],a12=a[6],a13=a[7];
+  var a20=a[8],a21=a[9],a22=a[10],a23=a[11];
+  var a30=a[12],a31=a[13],a32=a[14],a33=a[15];
+  for(var c=0;c<4;c++){
+    var b0=b[c*4],b1=b[c*4+1],b2=b[c*4+2],b3=b[c*4+3];
+    o[c*4]  =a00*b0+a10*b1+a20*b2+a30*b3;
+    o[c*4+1]=a01*b0+a11*b1+a21*b2+a31*b3;
+    o[c*4+2]=a02*b0+a12*b1+a22*b2+a32*b3;
+    o[c*4+3]=a03*b0+a13*b1+a23*b2+a33*b3;
+  }
+  return o;
+}
+function m4persp(o,fovyDeg,aspect,near,far){
+  var f=1/Math.tan(fovyDeg*Math.PI/360), nf=1/(near-far);
+  o[0]=f/aspect;o[1]=0;o[2]=0;o[3]=0;
+  o[4]=0;o[5]=f;o[6]=0;o[7]=0;
+  o[8]=0;o[9]=0;o[10]=(far+near)*nf;o[11]=-1;
+  o[12]=0;o[13]=0;o[14]=2*far*near*nf;o[15]=0;
+  return o;
+}
+function m4look(o,ex,ey,ez,tx,ty,tz){
+  var zx=ex-tx, zy=ey-ty, zz=ez-tz;
+  var l=Math.sqrt(zx*zx+zy*zy+zz*zz)||1; zx/=l;zy/=l;zz/=l;
+  // up = (0,1,0)
+  var xx=1*zz-0*zy, xy=0*zx-0*zz, xz=0*zy-1*zx;
+  l=Math.sqrt(xx*xx+xy*xy+xz*xz)||1; xx/=l;xy/=l;xz/=l;
+  var yx=zy*xz-zz*xy, yy=zz*xx-zx*xz, yz=zx*xy-zy*xx;
+  o[0]=xx;o[1]=yx;o[2]=zx;o[3]=0;
+  o[4]=xy;o[5]=yy;o[6]=zy;o[7]=0;
+  o[8]=xz;o[9]=yz;o[10]=zz;o[11]=0;
+  o[12]=-(xx*ex+xy*ey+xz*ez);
+  o[13]=-(yx*ex+yy*ey+yz*ez);
+  o[14]=-(zx*ex+zy*ey+zz*ez);
+  o[15]=1;
+  return o;
+}
+/* translate * rotateY(yaw) * rotateX(pitch) * scale */
+function m4trs(o,x,y,z,yaw,pitch,sx,sy,sz){
+  var cy=Math.cos(yaw), sy2=Math.sin(yaw), cp=Math.cos(pitch||0), sp=Math.sin(pitch||0);
+  // R = Ry * Rx
+  var r00=cy, r01=sy2*sp, r02=sy2*cp;
+  var r10=0,  r11=cp,    r12=-sp;
+  var r20=-sy2,r21=cy*sp, r22=cy*cp;
+  o[0]=r00*sx;o[1]=r10*sx;o[2]=r20*sx;o[3]=0;
+  o[4]=r01*sy;o[5]=r11*sy;o[6]=r21*sy;o[7]=0;
+  o[8]=r02*sz;o[9]=r12*sz;o[10]=r22*sz;o[11]=0;
+  o[12]=x;o[13]=y;o[14]=z;o[15]=1;
+  return o;
+}
+
+/* ---------------- colour helpers ---------------- */
+function col(hex, mul){
+  mul = (mul===undefined)?1:mul;
+  var r=((hex>>16)&255)/255*mul, g=((hex>>8)&255)/255*mul, b=(hex&255)/255*mul;
+  return [r,g,b];
+}
+function shade(c,f){return [Math.min(1,c[0]*f),Math.min(1,c[1]*f),Math.min(1,c[2]*f)];}
+
+/* ---------------- mesh builder ---------------- */
+function Mesh(){ this.pos=[]; this.nor=[]; this.col=[]; this.uv=[]; }
+Mesh.prototype.tri=function(a,b,c,n,cl,ua,ub,uc){
+  ua=ua||[0,0]; ub=ub||[1,0]; uc=uc||[0.5,1];
+  /* flip winding so the face points along n (back-face culling safety) */
+  var e1x=b[0]-a[0], e1y=b[1]-a[1], e1z=b[2]-a[2];
+  var e2x=c[0]-a[0], e2y=c[1]-a[1], e2z=c[2]-a[2];
+  var gx=e1y*e2z-e1z*e2y, gy=e1z*e2x-e1x*e2z, gz=e1x*e2y-e1y*e2x;
+  var d=gx*n[0]+gy*n[1]+gz*n[2];
+  var both = Math.abs(d) < 1e-6;
+  if (d < 0) {
+    var tb=b; b=c; c=tb;
+    var ub2=ub; ub=uc; uc=ub2;
+  }
+  this._tri(a,b,c,n,cl,ua,ub,uc);
+  if (both) {
+    var n2=[-n[0],-n[1],-n[2]];
+    this._tri(a,c,b,n2,cl,ua,uc,ub);
+  }
+};
+Mesh.prototype._tri=function(a,b,c,n,cl,ua,ub,uc){
+  this.pos.push(a[0],a[1],a[2], b[0],b[1],b[2], c[0],c[1],c[2]);
+  for(var i=0;i<3;i++) this.nor.push(n[0],n[1],n[2]);
+  for(var j=0;j<3;j++) this.col.push(cl[0],cl[1],cl[2]);
+  this.uv.push(ua[0],ua[1], ub[0],ub[1], uc[0],uc[1]);
+};
+Mesh.prototype.quad=function(p1,p2,p3,p4,n,cl,uvs){
+  var u = uvs || [[0,0],[1,0],[1,1],[0,1]];
+  this.tri(p1,p2,p3,n,cl,u[0],u[1],u[2]);
+  this.tri(p1,p3,p4,n,cl,u[0],u[2],u[3]);
+};
+
+/* axis aligned box, centre x,y,z (y = centre), size sx,sy,sz */
+Mesh.prototype.box=function(x,y,z,sx,sy,sz,cl,topMul,noBottom){
+  var hx=sx/2, hy=sy/2, hz=sz/2;
+  var x0=x-hx,x1=x+hx,y0=y-hy,y1=y+hy,z0=z-hz,z1=z+hz;
+  var tm = topMul||1;
+  // top
+  this.quad([x0,y1,z1],[x1,y1,z1],[x1,y1,z0],[x0,y1,z0],[0,1,0], shade(cl,tm));
+  if(!noBottom) this.quad([x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1],[0,-1,0], shade(cl,0.55));
+  // +z
+  this.quad([x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1],[0,0,1], shade(cl,0.92));
+  // -z
+  this.quad([x1,y0,z0],[x0,y0,z0],[x0,y1,z0],[x1,y1,z0],[0,0,-1], shade(cl,0.82));
+  // +x
+  this.quad([x1,y0,z1],[x1,y0,z0],[x1,y1,z0],[x1,y1,z1],[1,0,0], shade(cl,0.78));
+  // -x
+  this.quad([x0,y0,z0],[x0,y0,z1],[x0,y1,z1],[x0,y1,z0],[-1,0,0], shade(cl,0.7));
+};
+/* flat quad on the ground (x,z plane) at height y */
+Mesh.prototype.ground=function(x0,z0,x1,z1,y,cl){
+  this.quad([x0,y,z1],[x1,y,z1],[x1,y,z0],[x0,y,z0],[0,1,0],cl);
+};
+Mesh.prototype.count=function(){return this.pos.length/3;};
+
+/* ---------------- GL program ---------------- */
+var VERT_SOLID = [
+  'attribute vec3 aPos; attribute vec3 aNor; attribute vec3 aCol;',
+  'uniform mat4 uMVP; uniform mat4 uModel; uniform mat3 uNrm; uniform vec3 uLight; uniform vec3 uTint; uniform float uAlpha;',
+  'varying vec3 vCol; varying float vFog; uniform vec3 uCam;',
+  'void main(){',
+  '  vec4 wp = uModel*vec4(aPos,1.0);',
+  '  vec3 n = normalize(uNrm*aNor);',
+  '  float d = max(dot(n, uLight), 0.0);',
+  '  float sky = 0.5 + 0.5*n.y;',
+  '  float sh = 0.66 + 0.34*d + 0.10*sky;',
+  '  vCol = aCol*sh*uTint;',
+  '  vFog = length(wp.xyz - uCam);',
+  '  gl_Position = uMVP*vec4(aPos,1.0);',
+  '}'].join('\n');
+
+var FRAG_SOLID = [
+  'precision mediump float;',
+  'varying vec3 vCol; varying float vFog;',
+  'uniform vec3 uFogCol; uniform vec2 uFogRange; uniform float uAlpha;',
+  'void main(){',
+  '  float f = clamp((vFog-uFogRange.x)/(uFogRange.y-uFogRange.x), 0.0, 1.0);',
+  '  gl_FragColor = vec4(mix(vCol, uFogCol, f), uAlpha);',
+  '}'].join('\n');
+
+var VERT_TEX = [
+  'attribute vec3 aPos; attribute vec2 aUV;',
+  'uniform mat4 uMVP; uniform mat4 uModel; uniform vec3 uCam;',
+  'varying vec2 vUV; varying float vFog; varying float vShade;',
+  'void main(){',
+  '  vec4 wp = uModel*vec4(aPos,1.0);',
+  '  vUV = aUV;',
+  '  vShade = 0.78 + 0.22*max(aPos.y*0.0 + 1.0, 0.0)*0.0 + 0.0;',
+  '  vFog = length(wp.xyz - uCam);',
+  '  gl_Position = uMVP*vec4(aPos,1.0);',
+  '}'].join('\n');
+
+var FRAG_TEX = [
+  'precision mediump float;',
+  'varying vec2 vUV; varying float vFog;',
+  'uniform sampler2D uTex; uniform vec3 uFogCol; uniform vec2 uFogRange;',
+  'void main(){',
+  '  vec4 c = texture2D(uTex, vUV);',
+  '  if(c.a < 0.35) discard;',
+  '  float f = clamp((vFog-uFogRange.x)/(uFogRange.y-uFogRange.x), 0.0, 1.0);',
+  '  gl_FragColor = vec4(mix(c.rgb, uFogCol, f), 1.0);',
+  '}'].join('\n');
+
+function compile(gl, vsSrc, fsSrc, attrs){
+  function sh(type, src){
+    var s=gl.createShader(type); gl.shaderSource(s,src); gl.compileShader(s);
+    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw new Error('shader: '+gl.getShaderInfoLog(s));
+    return s;
+  }
+  var p=gl.createProgram();
+  gl.attachShader(p, sh(gl.VERTEX_SHADER,vsSrc));
+  gl.attachShader(p, sh(gl.FRAGMENT_SHADER,fsSrc));
+  gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS)) throw new Error('link: '+gl.getProgramInfoLog(p));
+  var o={prog:p, a:{}, u:{}};
+  for(var i=0;i<attrs.length;i++) o.a[attrs[i]]=gl.getAttribLocation(p,attrs[i]);
+  return o;
+}
+function uniforms(gl,o,names){
+  for(var i=0;i<names.length;i++) o.u[names[i]]=gl.getUniformLocation(o.prog,names[i]);
+  return o;
+}
+
+function GpuMesh(gl, mesh){
+  var m={};
+  m.n = mesh.pos.length/3;
+  m.pos = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, m.pos);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mesh.pos), gl.STATIC_DRAW);
+  m.nor = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, m.nor);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mesh.nor), gl.STATIC_DRAW);
+  m.col = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, m.col);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mesh.col), gl.STATIC_DRAW);
+  if(mesh.uv.length){
+    m.uv = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, m.uv);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mesh.uv), gl.STATIC_DRAW);
+  }
+  return m;
+}
+
+function bindSolid(gl, prog, m){
+  gl.bindBuffer(gl.ARRAY_BUFFER, m.pos);
+  gl.enableVertexAttribArray(prog.a.aPos);
+  gl.vertexAttribPointer(prog.a.aPos,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, m.nor);
+  gl.enableVertexAttribArray(prog.a.aNor);
+  gl.vertexAttribPointer(prog.a.aNor,3,gl.FLOAT,false,0,0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, m.col);
+  gl.enableVertexAttribArray(prog.a.aCol);
+  gl.vertexAttribPointer(prog.a.aCol,3,gl.FLOAT,false,0,0);
+}
+
+/* ---------- sky gradient ---------- */
+var VERT_SKY = [
+  'attribute vec2 aP; varying float vY;',
+  'void main(){ vY = aP.y * 0.5 + 0.5; gl_Position = vec4(aP, 0.999, 1.0); }'].join('\n');
+var FRAG_SKY = [
+  'precision mediump float; varying float vY;',
+  'uniform vec3 uTop; uniform vec3 uBot;',
+  'void main(){ float k = pow(clamp(vY,0.0,1.0), 0.75);',
+  '  gl_FragColor = vec4(mix(uBot, uTop, k), 1.0); }'].join('\n');
+
+/* ==== render.js ==== */
+/* render.js - WebGL renderer */
+'use strict';
+
+function Renderer(canvas){
+  var shot = /[?&]shot=1/.test(location.search);
+  var opts = {antialias:false, alpha:false, depth:true, stencil:false,
+              powerPreference:'low-power', preserveDrawingBuffer:shot, failIfMajorPerformanceCaveat:false};
+  var gl = canvas.getContext('webgl', opts) || canvas.getContext('experimental-webgl', opts);
+  if (!gl) throw new Error('no webgl');
+  this.gl = gl;
+  this.canvas = canvas;
+
+  this.pSolid = compile(gl, VERT_SOLID, FRAG_SOLID, ['aPos','aNor','aCol']);
+  uniforms(gl, this.pSolid, ['uMVP','uModel','uNrm','uLight','uTint','uCam','uAlpha','uFogCol','uFogRange']);
+  this.pTex = compile(gl, VERT_TEX, FRAG_TEX, ['aPos','aUV']);
+  uniforms(gl, this.pTex, ['uMVP','uModel','uCam','uTex','uFogCol','uFogRange']);
+
+  this.pSky = compile(gl, VERT_SKY, FRAG_SKY, ['aP']);
+  uniforms(gl, this.pSky, ['uTop','uBot']);
+  var quad = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+  this.skyBuf = quad;
+
+  this.mvp = m4new();
+  this.proj = m4new();
+  this.view = m4new();
+  this.model = m4new();
+  this.nrm = new Float32Array(9);
+  this.cam = [0, 0, 0];
+  this.fog = [0.72, 0.82, 0.88];
+  this.fogRange = [55, 175];
+  this.light = [0.42, 0.86, 0.28];
+
+  gl.enable(gl.DEPTH_TEST);
+  gl.depthFunc(gl.LEQUAL);
+  gl.enable(gl.CULL_FACE);
+  gl.cullFace(gl.BACK);
+  gl.clearColor(this.fog[0], this.fog[1], this.fog[2], 1);
+}
+
+Renderer.prototype.upload = function(mesh){ return GpuMesh(this.gl, mesh); };
+
+Renderer.prototype.texture = function(canvas2d){
+  var gl = this.gl, t = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvas2d);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return t;
+};
+
+/* buffer size in device pixels; css size upscales it */
+Renderer.prototype.resize = function(cssW, cssH, scale){
+  var w = Math.max(160, Math.round(cssW * scale));
+  var h = Math.max(120, Math.round(cssH * scale));
+  if (this.canvas.width !== w || this.canvas.height !== h) {
+    this.canvas.width = w; this.canvas.height = h;
+  }
+  this.w = w; this.h = h;
+  this.aspect = w / h;
+};
+
+Renderer.prototype.begin = function(camPos, target, fov){
+  var gl = this.gl;
+  gl.viewport(0, 0, this.w, this.h);
+  gl.clearColor(this.fog[0], this.fog[1], this.fog[2], 1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  m4persp(this.proj, fov, this.aspect, 0.6, 320);
+  m4look(this.view, camPos[0], camPos[1], camPos[2], target[0], target[1], target[2]);
+  this.cam = camPos;
+};
+
+Renderer.prototype.sky = function(top, bottom){
+  var gl = this.gl, p = this.pSky;
+  gl.useProgram(p.prog);
+  gl.disable(gl.DEPTH_TEST);
+  gl.depthMask(false);
+  gl.uniform3fv(p.u.uTop, top);
+  gl.uniform3fv(p.u.uBot, bottom);
+  gl.bindBuffer(gl.ARRAY_BUFFER, this.skyBuf);
+  gl.enableVertexAttribArray(p.a.aP);
+  gl.vertexAttribPointer(p.a.aP, 2, gl.FLOAT, false, 0, 0);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.enable(gl.DEPTH_TEST);
+  gl.depthMask(true);
+};
+
+Renderer.prototype.solid = function(gpu, model, tint, alpha){
+  var gl = this.gl, p = this.pSolid;
+  gl.useProgram(p.prog);
+  var a = (alpha === undefined) ? 1 : alpha;
+  if (a < 1) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); }
+  else { gl.disable(gl.BLEND); gl.depthMask(true); }
+  gl.uniform1f(p.u.uAlpha, a);
+  m4mul(this.mvp, this.proj, this.view);
+  if (model) m4mul(this.mvp, this.mvp, model); else m4id(this.model);
+  gl.uniformMatrix4fv(p.u.uMVP, false, this.mvp);
+  gl.uniformMatrix4fv(p.u.uModel, false, model || m4new());
+  /* normal matrix: upper 3x3 of the model, columns normalised */
+  var m = model || m4new();
+  var a = Math.hypot(m[0], m[1], m[2]) || 1, b = Math.hypot(m[4], m[5], m[6]) || 1, c = Math.hypot(m[8], m[9], m[10]) || 1;
+  this.nrm[0]=m[0]/a; this.nrm[1]=m[1]/a; this.nrm[2]=m[2]/a;
+  this.nrm[3]=m[4]/b; this.nrm[4]=m[5]/b; this.nrm[5]=m[6]/b;
+  this.nrm[6]=m[8]/c; this.nrm[7]=m[9]/c; this.nrm[8]=m[10]/c;
+  gl.uniformMatrix3fv(p.u.uNrm, false, this.nrm);
+  gl.uniform3fv(p.u.uLight, this.light);
+  gl.uniform3fv(p.u.uTint, tint || [1,1,1]);
+  gl.uniform3fv(p.u.uCam, this.cam);
+  gl.uniform3fv(p.u.uFogCol, this.fog);
+  gl.uniform2fv(p.u.uFogRange, this.fogRange);
+  bindSolid(gl, p, gpu);
+  gl.drawArrays(gl.TRIANGLES, 0, gpu.n);
+};
+
+Renderer.prototype.textured = function(gpu, model, tex){
+  var gl = this.gl, p = this.pTex;
+  gl.useProgram(p.prog);
+  m4mul(this.mvp, this.proj, this.view);
+  if (model) m4mul(this.mvp, this.mvp, model);
+  gl.uniformMatrix4fv(p.u.uMVP, false, this.mvp);
+  gl.uniformMatrix4fv(p.u.uModel, false, model || m4new());
+  gl.uniform3fv(p.u.uCam, this.cam);
+  gl.uniform3fv(p.u.uFogCol, this.fog);
+  gl.uniform2fv(p.u.uFogRange, this.fogRange);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.uniform1i(p.u.uTex, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gpu.pos);
+  gl.enableVertexAttribArray(p.a.aPos);
+  gl.vertexAttribPointer(p.a.aPos, 3, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gpu.uv);
+  gl.enableVertexAttribArray(p.a.aUV);
+  gl.vertexAttribPointer(p.a.aUV, 2, gl.FLOAT, false, 0, 0);
+  gl.drawArrays(gl.TRIANGLES, 0, gpu.n);
+};
+
+/* ==== world.js ==== */
+/* world.js - the town of Menoufia: ring road, buildings, colliders */
+'use strict';
+
+var W = {
+  colliders: [],   /* {x0,z0,x1,z1} */
+  stops: [],       /* {name, x, z, ax, az, band} */
+  palms: [],
+  lamps: [],
+  spawn: {x: -20, z: 46, yaw: Math.PI * 0.5}
+};
+
+/* road ring */
+var R = {x0: -70, x1: 70, z0: -46, z1: 46, half: 6.5};
+
+function rnd(seed){ /* tiny deterministic prng */
+  var s = seed;
+  return function(){ s = (s*1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
+}
+
+function pyramid(m, x, y, z, w, h, cl, topCl){
+  var hx = w/2;
+  var apex = [x, y+h, z];
+  var c0 = [x-hx, y, z-hx], c1 = [x+hx, y, z-hx], c2 = [x+hx, y, z+hx], c3 = [x-hx, y, z+hx];
+  m.tri(c0, c1, apex, [0,0.4,-1], cl, [0,0],[1,0],[0.5,1]);
+  m.tri(c1, c2, apex, [1,0.4,0], cl, [0,0],[1,0],[0.5,1]);
+  m.tri(c2, c3, apex, [0,0.4,1], cl, [0,0],[1,0],[0.5,1]);
+  m.tri(c3, c0, apex, [-1,0.4,0], cl, [0,0],[1,0],[0.5,1]);
+}
+
+/* a building block facing the road. side: which road edge it sits on */
+function building(m, x, z, w, d, h, tint, faceDir, r){
+  var body = 0xdfcfae, roof = 0xcbb894;
+  var c = shade(col(body), tint);
+  m.box(x, h/2, z, w, h, d, c, 1.0);
+  /* roof lip */
+  m.box(x, h + 0.22, z, w + 0.5, 0.45, d + 0.5, shade(col(roof), tint), 1.0);
+  /* window bands on the two road-facing faces */
+  var floors = Math.max(1, Math.round((h - 2) / 3));
+  var win = shade(col(0x4a6f7c), 0.85);
+  for (var f = 0; f < floors; f++) {
+    var y = 2.4 + f * 3;
+    if (y > h - 1) break;
+    if (faceDir[0] !== 0) {
+      var fx = x + faceDir[0] * (w/2 + 0.06);
+      m.quad([fx, y-0.9, z - d*0.36], [fx, y-0.9, z + d*0.36], [fx, y+0.5, z + d*0.36], [fx, y+0.5, z - d*0.36],
+        faceDir, win);
+    }
+    if (faceDir[2] !== 0) {
+      var fz = z + faceDir[2] * (d/2 + 0.06);
+      m.quad([x - w*0.36, y-0.9, fz], [x + w*0.36, y-0.9, fz], [x + w*0.36, y+0.5, fz], [x - w*0.36, y+0.5, fz],
+        faceDir, win);
+    }
+  }
+  /* ground floor shop front: darker band + awning colour */
+  var shop = shade(col(0x8a7a5c), tint);
+  if (faceDir[0] !== 0) {
+    var sx = x + faceDir[0] * (w/2 + 0.05);
+    m.quad([sx, 0.2, z - d*0.42], [sx, 0.2, z + d*0.42], [sx, 2.0, z + d*0.42], [sx, 2.0, z - d*0.42], faceDir, shop);
+  }
+  if (faceDir[2] !== 0) {
+    var sz = z + faceDir[2] * (d/2 + 0.05);
+    m.quad([x - w*0.42, 0.2, sz], [x + w*0.42, 0.2, sz], [x + w*0.42, 2.0, sz], [x - w*0.42, 2.0, sz], faceDir, shop);
+  }
+  W.colliders.push({x0: x-w/2, z0: z-d/2, x1: x+w/2, z1: z+d/2});
+}
+
+/* one row of buildings along an edge of the ring */
+function row(m, axis, fixed, from, to, gap, dir, r, skipNear){
+  var p = from;
+  while (p < to) {
+    var w = 7 + r() * 7;
+    var d = 7 + r() * 6;
+    var h = 6 + Math.floor(r() * 4) * 3;
+    if (p + w > to) break;
+    var cx, cz, face;
+    if (axis === 'x') { cx = p + w/2; cz = fixed; face = [0, 0, -dir]; }
+    else { cx = fixed; cz = p + w/2; face = [-dir, 0, 0]; }
+    var blocked = false;
+    if (skipNear) for (var i = 0; i < skipNear.length; i++) {
+      var s = skipNear[i];
+      var ddx = cx - s.x, ddz = cz - s.z;
+      if (ddx*ddx + ddz*ddz < 200) blocked = true;
+    }
+    if (!blocked && r() > 0.08) building(m, cx, cz, axis==='x'?w:d, axis==='x'?d:w, h, 0.9 + r()*0.2, face, r);
+    p += w + gap;
+  }
+}
+
+function buildWorld(m){
+  var r = rnd(20261220);
+
+  /* ---- ground: desert/delta sand base ---- */
+  m.ground(-260, -260, 260, 260, 0, col(0xc9bb95));
+  /* green farmland outside the town */
+  var fields = [
+    [-240,-230,-110,-60], [-240,60,-120,220], [110,-230,240,-70],
+    [120,70,250,220], [-100,-230,100,-150], [-100,150,110,230]
+  ];
+  for (var i = 0; i < fields.length; i++) {
+    var f = fields[i];
+    m.ground(f[0], f[1], f[2], f[3], 0.04, col(0x5f8c3a));
+    /* crop rows */
+    for (var zz = f[1] + 6; zz < f[3]; zz += 11) {
+      m.ground(f[0]+3, zz, f[2]-3, zz+2.2, 0.07, col(0x4a7130));
+    }
+  }
+
+  /* ---- the ring road ---- */
+  var asphalt = col(0x44454a);
+  m.ground(R.x0 - R.half, R.z1 - R.half, R.x1 + R.half, R.z1 + R.half, 0.10, asphalt);
+  m.ground(R.x0 - R.half, R.z0 - R.half, R.x1 + R.half, R.z0 + R.half, 0.10, asphalt);
+  m.ground(R.x0 - R.half, R.z0 + R.half, R.x0 + R.half, R.z1 - R.half, 0.10, asphalt);
+  m.ground(R.x1 - R.half, R.z0 + R.half, R.x1 + R.half, R.z1 - R.half, 0.10, asphalt);
+
+  /* sidewalks (slightly raised) */
+  var walk = col(0xb9b3a3);
+  var off = R.half, ww = 3.2;
+  m.box(0, 0.06, R.z1 + off + ww/2, (R.x1-R.x0) + 2*off + 2*ww, 0.16, ww, walk);
+  m.box(0, 0.06, R.z0 - off - ww/2, (R.x1-R.x0) + 2*off + 2*ww, 0.16, ww, walk);
+  m.box(R.x0 - off - ww/2, 0.06, 0, ww, 0.16, (R.z1-R.z0), walk);
+  m.box(R.x1 + off + ww/2, 0.06, 0, ww, 0.16, (R.z1-R.z0), walk);
+  /* inner sidewalks */
+  m.box(0, 0.06, R.z1 - off - ww/2, (R.x1-R.x0), 0.16, ww, walk);
+  m.box(0, 0.06, R.z0 + off + ww/2, (R.x1-R.x0), 0.16, ww, walk);
+  m.box(R.x0 + off + ww/2, 0.06, 0, ww, 0.16, (R.z1-R.z0), walk);
+  m.box(R.x1 - off - ww/2, 0.06, 0, ww, 0.16, (R.z1-R.z0), walk);
+
+  /* ---- road markings ---- */
+  var white = col(0xe8e6dc);
+  var dash = 4, step = 9, gapd = step - dash;
+  for (var x = R.x0 + 4; x < R.x1 - 2; x += step) {
+    m.ground(x, R.z1 - 0.18, x + dash, R.z1 + 0.18, 0.13, white);
+    m.ground(x, R.z0 - 0.18, x + dash, R.z0 + 0.18, 0.13, white);
+  }
+  for (var z = R.z0 + 4; z < R.z1 - 2; z += step) {
+    m.ground(R.x0 - 0.18, z, R.x0 + 0.18, z + dash, 0.13, white);
+    m.ground(R.x1 - 0.18, z, R.x1 + 0.18, z + dash, 0.13, white);
+  }
+  /* edge lines */
+  var e = R.half - 0.55;
+  m.ground(R.x0, R.z1 - e - 0.16, R.x1, R.z1 - e + 0.16, 0.13, white);
+  m.ground(R.x0, R.z1 + e - 0.16, R.x1, R.z1 + e + 0.16, 0.13, white);
+  m.ground(R.x0, R.z0 - e - 0.16, R.x1, R.z0 - e + 0.16, 0.13, white);
+  m.ground(R.x0, R.z0 + e - 0.16, R.x1, R.z0 + e + 0.16, 0.13, white);
+  m.ground(R.x0 - e - 0.16, R.z0, R.x0 - e + 0.16, R.z1, 0.13, white);
+  m.ground(R.x0 + e - 0.16, R.z0, R.x0 + e + 0.16, R.z1, 0.13, white);
+  m.ground(R.x1 - e - 0.16, R.z0, R.x1 - e + 0.16, R.z1, 0.13, white);
+  m.ground(R.x1 + e - 0.16, R.z0, R.x1 + e + 0.16, R.z1, 0.13, white);
+
+  /* ---- stops (declared before buildings so rows can skip them) ---- */
+  W.stops = [
+    {name: 'الشهداء',    x: -22, z: R.z1 + 6.6, ax: 0, az: 1,  band: 0},
+    {name: 'شبين الكوم', x: R.x1 + 6.6, z: -8, ax: 1, az: 0,  band: 1},
+    {name: 'منوف',       x: 34,  z: R.z0 - 6.6, ax: 0, az: -1, band: 2}
+  ];
+  var skip = W.stops.map(function(s){ return {x: s.x, z: s.z}; });
+
+  /* ---- inner town blocks ---- */
+  var inner = R.half + 3.2 + 1.2;
+  row(m, 'x', R.z1 - inner - 6, R.x0 + 6, R.x1 - 6, 1.2, -1, r, null);
+  row(m, 'x', R.z0 + inner + 6, R.x0 + 6, R.x1 - 6, 1.2,  1, r, null);
+  row(m, 'z', R.x0 + inner + 6, R.z0 + 20, R.z1 - 20, 1.2,  1, r, null);
+  row(m, 'z', R.x1 - inner - 6, R.z0 + 20, R.z1 - 20, 1.2, -1, r, null);
+  /* second ring of inner blocks (a denser town core) */
+  row(m, 'x', R.z1 - 34, R.x0 + 26, R.x1 - 26, 3.0, -1, r, null);
+  row(m, 'x', R.z0 + 34, R.x0 + 26, R.x1 - 26, 3.0,  1, r, null);
+  row(m, 'z', R.x0 + 34, R.z0 + 34, R.z1 - 34, 3.0,  1, r, null);
+  row(m, 'z', R.x1 - 34, R.z0 + 34, R.z1 - 34, 3.0, -1, r, null);
+
+  /* ---- outer town, facing the road, gaps where the stops are ---- */
+  var outer = R.half + 3.2 + 1.2;
+  row(m, 'x', R.z1 + outer + 6, R.x0 + 6, R.x1 - 6, 1.4, 1, r, skip);
+  row(m, 'x', R.z0 - outer - 6, R.x0 + 6, R.x1 - 6, 1.4, -1, r, skip);
+  row(m, 'z', R.x0 - outer - 6, R.z0 + 20, R.z1 - 20, 1.4, -1, r, skip);
+  row(m, 'z', R.x1 + outer + 6, R.z0 + 20, R.z1 - 20, 1.4, 1, r, skip);
+  /* a second outer row further back */
+  row(m, 'x', R.z1 + 44, R.x0 + 20, R.x1 - 20, 4.0, 1, r, skip);
+  row(m, 'x', R.z0 - 44, R.x0 + 20, R.x1 - 20, 4.0, -1, r, skip);
+  row(m, 'z', R.x0 - 44, R.z0 + 26, R.z1 - 26, 4.0, -1, r, skip);
+  row(m, 'z', R.x1 + 44, R.z0 + 26, R.z1 - 26, 4.0, 1, r, skip);
+
+  /* ---- the mosque in the town core (minaret + dome) ---- */
+  var mx = 0, mz = 0;
+  m.box(mx, 5, mz, 22, 10, 16, col(0xe4d8bc), 1.05);
+  m.box(mx, 10.4, mz, 23, 0.8, 17, col(0xd6c8a8));
+  /* dome */
+  var domeC = col(0x2f8f52);
+  m.box(mx, 11.6, mz, 9, 2.4, 9, domeC, 1.15);
+  pyramid(m, mx, 12.8, mz, 8.4, 3.4, domeC, null);
+  m.box(mx, 16.4, mz, 0.6, 1.6, 0.6, col(0xd8cf9a));
+  /* minaret */
+  var tx = mx - 14, tz = mz - 11;
+  m.box(tx, 11, tz, 3.4, 22, 3.4, col(0xe8dcc0), 1.05);
+  m.box(tx, 22.6, tz, 4.6, 1.2, 4.6, col(0xdfd2b4));
+  m.box(tx, 25, tz, 3.0, 4, 3.0, col(0xe8dcc0), 1.05);
+  pyramid(m, tx, 27, tz, 3.6, 3.2, domeC, null);
+  W.colliders.push({x0: mx-11, z0: mz-8, x1: mx+11, z1: mz+8});
+  W.colliders.push({x0: tx-1.7, z0: tz-1.7, x1: tx+1.7, z1: tz+1.7});
+
+  /* ---- distant skyline so the horizon is not empty ---- */
+  var sky = col(0xc9bda0);
+  for (var a = 0; a < 46; a++) {
+    var ang = a * Math.PI * 2 / 46 + 0.1;
+    var rad = 205 + r() * 55;
+    var sx2 = Math.cos(ang) * rad, sz2 = Math.sin(ang) * rad * 0.72;
+    var hh = 9 + r() * 22, ww = 10 + r() * 16;
+    m.box(sx2, hh/2, sz2, ww, hh, ww, shade(sky, 0.92 + r()*0.14), 1.0);
+  }
+  /* palm line along the fields */
+  for (var pp = 0; pp < 26; pp++) {
+    var aa = pp * Math.PI * 2 / 26;
+    W.palms.push({x: Math.cos(aa) * 170 + r()*20, z: Math.sin(aa) * 150 + r()*20, s: 1.1 + r()*0.5});
+  }
+
+  /* ---- street lamps along the ring ---- */
+  for (var lx = R.x0 + 10; lx < R.x1; lx += 26) {
+    W.lamps.push({x: lx, z: R.z1 - R.half - 2.4, dir: -1});
+    W.lamps.push({x: lx + 12, z: R.z0 + R.half + 2.4, dir: 1});
+  }
+  for (var lz = R.z0 + 12; lz < R.z1; lz += 26) {
+    W.lamps.push({x: R.x0 + R.half + 2.4, z: lz, dir: 1, axis: 'z'});
+    W.lamps.push({x: R.x1 - R.half - 2.4, z: lz + 12, dir: -1, axis: 'z'});
+  }
+
+  /* ---- palms along the ring ---- */
+  for (var px = R.x0 + 8; px < R.x1; px += 17) {
+    W.palms.push({x: px, z: R.z1 + R.half + 4.6, s: 0.85 + r()*0.4});
+    W.palms.push({x: px + 8, z: R.z0 - R.half - 4.6, s: 0.85 + r()*0.4});
+  }
+  for (var pz = R.z0 + 8; pz < R.z1; pz += 17) {
+    W.palms.push({x: R.x0 - R.half - 4.6, z: pz, s: 0.85 + r()*0.4});
+    W.palms.push({x: R.x1 + R.half + 4.6, z: pz + 8, s: 0.85 + r()*0.4});
+  }
+}
+
+/* ==== props.js ==== */
+/* props.js - palms, lamps, stop shelters, Arabic textures */
+'use strict';
+
+var AR_FONT = '"Noto Naskh Arabic","Droid Arabic Kufi","Droid Sans Arabic","Tahoma",sans-serif';
+
+/* ---------- canvas textures: bus livery + stop signs ---------- */
+function makeAtlas(){
+  var S = 512;
+  var c = document.createElement('canvas');
+  c.width = S; c.height = S;
+  var g = c.getContext('2d');
+  g.fillStyle = '#1c7a3f'; g.fillRect(0, 0, S, S);
+
+  /* livery bands: 512 x 76 each (side of the bus is 6.8 : 1) */
+  function busSide(mirror, y0){
+    g.save();
+    g.beginPath(); g.rect(0, y0, S, 76); g.clip();
+    if (mirror) { g.translate(S, 0); g.scale(-1, 1); }
+    g.fillStyle = '#1c7a3f'; g.fillRect(0, y0, S, 76);
+    g.fillStyle = '#f4f6ef'; g.fillRect(0, y0 + 22, S, 26);
+    g.fillStyle = '#14562b';
+    g.fillRect(0, y0 + 19, S, 3); g.fillRect(0, y0 + 48, S, 3);
+    g.fillStyle = '#14562b';
+    g.font = 'bold 20px ' + AR_FONT;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.direction = 'rtl';
+    g.fillText('ميكروباص المنوفية', S/2, y0 + 35);
+    g.fillStyle = '#eaf3e6';
+    g.font = 'bold 11px ' + AR_FONT;
+    g.fillText('الشهداء  •  شبين الكوم  •  منوف', S/2, y0 + 10);
+    g.fillText('أجرة ٥ جنيه', S/2, y0 + 65);
+    g.restore();
+  }
+  busSide(false, 0);
+  busSide(true, 76);
+
+  /* stop name boards: three bands, 512 x 105 */
+  var names = ['الشهداء', 'شبين الكوم', 'منوف'];
+  for (var i = 0; i < 3; i++) {
+    var y = 160 + i * 105;
+    g.fillStyle = '#f4f6ef'; g.fillRect(0, y, S, 105);
+    g.fillStyle = '#1c7a3f'; g.fillRect(8, y + 8, S - 16, 89);
+    g.fillStyle = '#f4f6ef';
+    g.font = 'bold 54px ' + AR_FONT;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.direction = 'rtl';
+    g.fillText(names[i], S/2, y + 54);
+  }
+  function uv(yTop, yBot){ return [0, 1 - yBot/S, 1, 1 - yTop/S]; }
+  return {
+    canvas: c,
+    busR: uv(0, 76),
+    busL: uv(76, 152),
+    band: function(i){ return uv(160 + i*105, 160 + i*105 + 105); }
+  };
+}
+
+/* ---------- textured quad in world space, upright and unmirrored ---------- */
+function texQuad(m, cx, cy, cz, w, h, f, uv){
+  /* viewer's right = cross(-f, up) */
+  var rx = f[2], rz = -f[0];
+  var u0 = uv[0], v0 = uv[1], u1 = uv[2], v1 = uv[3];
+  var ax = rx * w/2, az = rz * w/2, hy = h/2;
+  var p0 = [cx - ax, cy - hy, cz - az];   /* u0 v0 (bottom) */
+  var p1 = [cx + ax, cy - hy, cz + az];   /* u1 v0 */
+  var p2 = [cx + ax, cy + hy, cz + az];   /* u1 v1 */
+  var p3 = [cx - ax, cy + hy, cz - az];   /* u0 v1 */
+  m.quad(p0, p1, p2, p3, f, [1,1,1], [[u0,v0],[u1,v0],[u1,v1],[u0,v1]]);
+}
+
+/* ---------- palm tree ---------- */
+function palm(m, x, z, s){
+  var h = 5.4 * s;
+  m.box(x, h/2, z, 0.55*s, h, 0.55*s, col(0x8a6b45), 1.0);
+  var top = h + 0.1;
+  var frond = col(0x2f7a34), frond2 = col(0x3c8f3f);
+  for (var i = 0; i < 7; i++) {
+    var a = i * Math.PI * 2 / 7 + 0.35;
+    var dx = Math.cos(a), dz = Math.sin(a);
+    var px = -dz * 0.75 * s, pz = dx * 0.75 * s;   /* width across the frond */
+    var mid = [x + dx * 1.6 * s, top + 0.35 * s, z + dz * 1.6 * s];
+    var tip = [x + dx * 3.3 * s, top - 1.35 * s, z + dz * 3.3 * s];
+    var c = (i % 2) ? frond2 : frond;
+    m.quad([x - px, top, z - pz], [x + px, top, z + pz],
+           [mid[0] + px*0.75, mid[1], mid[2] + pz*0.75], [mid[0] - px*0.75, mid[1], mid[2] - pz*0.75],
+           [0, 1, 0.2], c);
+    m.tri([mid[0] - px*0.75, mid[1], mid[2] - pz*0.75], [mid[0] + px*0.75, mid[1], mid[2] + pz*0.75],
+          tip, [0, 0.6, 0.2], c);
+  }
+  m.box(x, top + 0.25, z, 0.75*s, 0.5*s, 0.75*s, col(0x7a5a35));
+}
+
+/* ---------- street lamp ---------- */
+function lamp(m, x, z, dir, axis){
+  var pole = col(0x6f7378);
+  m.box(x, 2.6, z, 0.22, 5.2, 0.22, pole, 1.1);
+  var ax = axis === 'z' ? dir : 0, az = axis === 'z' ? 0 : dir;
+  m.box(x + ax*0.9, 5.2, z + az*0.9, axis==='z'?1.9:0.18, 0.16, axis==='z'?0.18:1.9, pole, 1.1);
+  m.box(x + ax*1.8, 5.0, z + az*1.8, 0.7, 0.3, 0.7, col(0xf2ecd0), 1.2);
+}
+
+/* ---------- stop shelter ---------- */
+function shelter(m, s, atlas){
+  var f = [-s.ax, 0, -s.az];              /* facing the road */
+  var rx = -f[2], rz = f[0];              /* along the road */
+  var green = col(0x2c6b45);
+  /* back wall behind the waiting people */
+  var bx = s.x + s.ax * 1.9, bz = s.z + s.az * 1.9;
+  m.box(bx, 1.5, bz, s.ax ? 0.25 : 7.0, 3.0, s.ax ? 7.0 : 0.25, shade(green, 0.95), 1.0);
+  /* posts */
+  m.box(s.x + s.ax*1.9 + rx*3.2, 1.6, s.z + s.az*1.9 + rz*3.2, 0.2, 3.2, 0.2, col(0x9a9484));
+  m.box(s.x + s.ax*1.9 - rx*3.2, 1.6, s.z + s.az*1.9 - rz*3.2, 0.2, 3.2, 0.2, col(0x9a9484));
+  /* roof */
+  m.box(s.x + s.ax*0.8, 3.35, s.z + s.az*0.8, s.ax ? 4.2 : 7.6, 0.22, s.ax ? 7.6 : 4.2, col(0xe9e4d4), 1.1);
+  /* bench */
+  m.box(bx, 0.55, bz, s.ax ? 0.5 : 4.6, 0.16, s.ax ? 4.6 : 0.5, col(0x8a6b45));
+  m.box(bx, 0.3, bz, s.ax ? 0.3 : 4.2, 0.5, s.ax ? 4.2 : 0.3, col(0x77603f));
+  /* the shelter blocks the bus */
+  W.colliders.push({x0: s.x + s.ax*1.9 - (s.ax ? 0.9 : 3.6), z0: s.z + s.az*1.9 - (s.ax ? 3.6 : 0.9),
+                    x1: s.x + s.ax*1.9 + (s.ax ? 0.9 : 3.6), z1: s.z + s.az*1.9 + (s.ax ? 3.6 : 0.9)});
+  /* name board above the roof */
+  var uv = atlas.band(s.band);
+  texQuad(m, s.x + s.ax*1.2, 4.25, s.z + s.az*1.2, 6.4, 1.26, f, uv);
+  /* board frame */
+  m.box(s.x + s.ax*1.38, 4.25, s.z + s.az*1.38, s.ax ? 0.12 : 6.7, 1.5, s.ax ? 6.7 : 0.12, col(0x1c5c34), 1.0);
+}
+
+/* ==== bus.js ==== */
+/* bus.js - the green and white microbus + passengers */
+'use strict';
+
+var BUS = {len: 7.4, wid: 2.3, hgt: 2.8};
+
+function wheel(m, x, y, z, r, w){
+  var dark = col(0x1e1e24), hub = col(0xa8aeb4);
+  var n = 8, ring = [];
+  for (var i = 0; i < n; i++) {
+    var a = i * Math.PI * 2 / n;
+    ring.push([Math.cos(a) * r, Math.sin(a) * r]);
+  }
+  for (var k = 0; k < n; k++) {
+    var a0 = ring[k], a1 = ring[(k+1) % n];
+    var zA = z + a0[0], yA = y + a0[1], zB = z + a1[0], yB = y + a1[1];
+    /* outer face (+x) */
+    m.tri([x + w/2, y, z], [x + w/2, yA, zA], [x + w/2, yB, zB], [1,0,0], dark, [0,0],[0,0],[0,0]);
+    /* inner face (-x) */
+    m.tri([x - w/2, y, z], [x - w/2, yB, zB], [x - w/2, yA, zA], [-1,0,0], dark, [0,0],[0,0],[0,0]);
+    /* tread */
+    var nz = Math.cos((k+0.5) * Math.PI * 2 / n), ny = Math.sin((k+0.5) * Math.PI * 2 / n);
+    m.quad([x - w/2, yA, zA], [x + w/2, yA, zA], [x + w/2, yB, zB], [x - w/2, yB, zB],
+           [0, ny, nz], shade(dark, 1.35));
+  }
+  m.box(x + w/2 + 0.03, y, z, 0.08, r*0.5, r*0.5, hub, 1.0);
+  m.box(x - w/2 - 0.03, y, z, 0.08, r*0.5, r*0.5, hub, 1.0);
+}
+
+/* the player's microbus, local space, facing +z */
+function buildBus(solid, tex, atlas){
+  var L = BUS.len, Wd = BUS.wid;
+  var green = col(0x1c7a3f), white = col(0xf4f6ef), glass = col(0x2c3f4a);
+  var dark = col(0x1b3a28), gray = col(0x8d9298);
+
+  /* lower green body */
+  solid.box(0, 1.22, 0, Wd, 1.34, L, green, 1.0);
+  /* white window band */
+  solid.box(0, 2.18, 0, Wd + 0.02, 0.62, L - 0.08, white, 1.0);
+  /* roof */
+  solid.box(0, 2.6, 0, Wd + 0.06, 0.26, L - 0.02, white, 1.05);
+  /* green trim between the white band and the roof */
+  solid.box(0, 2.5, 0, Wd + 0.09, 0.09, L + 0.01, green, 1.0);
+  solid.box(0, 1.86, 0, Wd + 0.09, 0.09, L + 0.01, green, 1.0);
+  /* roof rack */
+  solid.box(0, 2.76, 0.6, Wd - 1.0, 0.08, L - 3.4, shade(gray, 0.75));
+
+  /* side glass: three windows per side over the white band */
+  for (var side = -1; side <= 1; side += 2) {
+    var x = side * (Wd/2 + 0.03);
+    for (var i = 0; i < 3; i++) {
+      var z0 = -3.0 + i * 2.0, z1 = z0 + 1.6;
+      solid.quad([x, 1.92, z0], [x, 1.92, z1], [x, 2.44, z1], [x, 2.44, z0], [side,0,0], glass);
+    }
+  }
+  /* windshield + rear glass */
+  solid.quad([-0.92, 1.85, L/2 - 0.02], [0.92, 1.85, L/2 - 0.02], [0.92, 2.5, L/2 - 0.16], [-0.92, 2.5, L/2 - 0.16], [0,0.15,1], glass);
+  solid.quad([0.9, 1.9, -L/2 - 0.01], [-0.9, 1.9, -L/2 - 0.01], [-0.9, 2.46, -L/2 + 0.05], [0.9, 2.46, -L/2 + 0.05], [0,-0.15,-1], glass);
+
+  /* front: V nose, grille, bumper, lights */
+  solid.box(0, 1.0, L/2 + 0.02, Wd - 0.1, 0.5, 0.16, shade(green, 0.9));
+  solid.box(0, 0.72, L/2 + 0.06, Wd, 0.26, 0.2, gray, 1.0);
+  solid.box(-0.62, 1.28, L/2 + 0.08, 0.42, 0.3, 0.12, col(0xfff4c8), 1.1);
+  solid.box( 0.62, 1.28, L/2 + 0.08, 0.42, 0.3, 0.12, col(0xfff4c8), 1.1);
+  solid.box(0, 1.62, L/2 + 0.04, 0.9, 0.16, 0.1, shade(green, 1.1));
+  /* rear bumper + lights */
+  solid.box(0, 0.72, -L/2 - 0.06, Wd, 0.26, 0.2, gray, 1.0);
+  solid.box(-0.82, 1.02, -L/2 - 0.04, 0.26, 0.22, 0.09, col(0xd23b2a), 1.1);
+  solid.box( 0.82, 1.02, -L/2 - 0.04, 0.26, 0.22, 0.09, col(0xd23b2a), 1.1);
+  solid.box(0, 1.62, -L/2 - 0.03, 0.55, 0.16, 0.06, col(0xf4f6ef), 1.0);
+  /* mirrors */
+  solid.box(-(Wd/2 + 0.18), 2.0, L/2 - 0.5, 0.1, 0.3, 0.18, shade(gray, 0.8));
+  solid.box( (Wd/2 + 0.18), 2.0, L/2 - 0.5, 0.1, 0.3, 0.18, shade(gray, 0.8));
+  /* side skirt shadow */
+  solid.box(0, 0.5, 0, Wd - 0.06, 0.16, L - 0.1, dark);
+
+  /* wheels */
+  wheel(solid, -(Wd/2 - 0.12), 0.55, 2.45, 0.55, 0.34);
+  wheel(solid,  (Wd/2 - 0.12), 0.55, 2.45, 0.55, 0.34);
+  wheel(solid, -(Wd/2 - 0.12), 0.55, -2.35, 0.55, 0.34);
+  wheel(solid,  (Wd/2 - 0.12), 0.55, -2.35, 0.55, 0.34);
+
+  /* livery on both sides */
+  var y0 = 0.72, hh = 1.02, zA = L/2 - 0.18;
+  for (var s2 = -1; s2 <= 1; s2 += 2) {
+    texQuad(tex, s2 * (Wd/2 + 0.035), y0 + hh/2, 0, 2 * zA, hh, [s2, 0, 0], atlas.busR);
+  }
+  /* front sign over the windshield */
+  tex.quad([-0.95, 2.56, L/2 - 0.18], [0.95, 2.56, L/2 - 0.18], [0.95, 2.86, L/2 - 0.24], [-0.95, 2.86, L/2 - 0.24],
+    [0,0.2,1], [1,1,1], [[atlas.busR[0], atlas.busR[3]], [atlas.busR[2], atlas.busR[3]],
+                          [atlas.busR[2], atlas.busR[3] - 0.06], [atlas.busR[0], atlas.busR[3] - 0.06]]);
+}
+
+/* a waiting passenger, local space, feet at y=0 */
+function buildPerson(m){
+  var skin = col(0xc98d5a);
+  var shirt = col(0xf0f0f0);
+  m.box(0, 0.42, 0, 0.5, 0.84, 0.34, col(0x3b4250));      /* legs */
+  m.box(0, 1.12, 0, 0.62, 0.7, 0.38, shirt);               /* galabeya top */
+  m.box(0, 1.58, 0, 0.3, 0.3, 0.3, skin, 1.05);            /* head */
+  m.box(0, 1.74, 0, 0.34, 0.1, 0.34, col(0x2b2b2b));       /* hair */
+  m.box(-0.42, 1.15, 0, 0.14, 0.6, 0.16, shirt);           /* arms */
+  m.box( 0.42, 1.15, 0, 0.14, 0.6, 0.16, shirt);
+}
+
+/* ==== game.js ==== */
+/* game.js - ميكروباص المنوفية : driving, passengers, fares */
+'use strict';
+
+var G = {
+  bus: {x: -22, z: 49.5, yaw: Math.PI * 0.5, speed: 0, steer: 0, bob: 0},
+  money: 0, trips: 0, onboard: 0, dest: -1, destSince: 0,
+  waiting: [], /* {stop, ox, oz} */
+  running: false, paused: false,
+  time: 0, spawnTimer: 4, tripStart: 0, best: 0,
+  msg: '', msgT: 0,
+  cam: {x: 0, y: 0, z: 0, init: false}
+};
+
+var CAP = 4;            /* seats */
+
+/* money survives closing the game, when the browser allows storage */
+var SAVE_KEY = 'microbus-menoufia-v1';
+function saveProgress(){
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify({m: G.money, t: G.trips, b: G.best})); } catch (e) {}
+}
+function loadProgress(){
+  try {
+    var raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return;
+    var o = JSON.parse(raw);
+    if (o && typeof o.m === 'number') { G.money = o.m; G.trips = o.t || 0; G.best = o.b || 0; }
+  } catch (e) {}
+}
+var PICK_R = 9.5;       /* how close counts as "at the stop" */
+var STOP_SPEED = 2.6;   /* must be nearly stopped */
+
+var input = {left: 0, right: 0, gas: 0, brake: 0};
+
+/* ---------- ring route (right-hand lane) used by autopilot + minimap ---------- */
+var ROUTE = [];
+(function(){
+  var o = 3.25;
+  function seg(x0, z0, x1, z1){
+    var dx = x1 - x0, dz = z1 - z0, len = Math.hypot(dx, dz), n = Math.max(2, Math.ceil(len / 4));
+    for (var i = 0; i < n; i++) ROUTE.push([x0 + dx*i/n, z0 + dz*i/n]);
+  }
+  /* counter-clockwise, outer lane: centre of town on the driver's left */
+  seg(R.x0 + o, R.z1 + o, R.x1 + o, R.z1 + o);   /* east along the south edge */
+  seg(R.x1 + o, R.z1 + o, R.x1 + o, R.z0 - o);   /* north along the east edge  */
+  seg(R.x1 + o, R.z0 - o, R.x0 - o, R.z0 - o);   /* west along the north edge  */
+  seg(R.x0 - o, R.z0 - o, R.x0 - o, R.z1 + o);   /* south along the west edge  */
+})();
+
+function nearestRoute(x, z){
+  var bi = 0, bd = 1e9;
+  for (var i = 0; i < ROUTE.length; i += 2) {
+    var dx = ROUTE[i][0] - x, dz = ROUTE[i][1] - z, d = dx*dx + dz*dz;
+    if (d < bd) { bd = d; bi = i; }
+  }
+  return bi;
+}
+
+/* ---------- collision ---------- */
+function collide(b){
+  var rad = 2.0, hit = false;
+  for (var i = 0; i < W.colliders.length; i++) {
+    var c = W.colliders[i];
+    var cx = Math.max(c.x0, Math.min(b.x, c.x1));
+    var cz = Math.max(c.z0, Math.min(b.z, c.z1));
+    var dx = b.x - cx, dz = b.z - cz;
+    var d2 = dx*dx + dz*dz;
+    if (d2 < rad*rad) {
+      var d = Math.sqrt(d2) || 0.001;
+      var push = (rad - d);
+      if (d2 < 1e-6) { /* inside: push along the shallow axis */
+        var l = b.x - c.x0, r = c.x1 - b.x, t = b.z - c.z0, bo = c.z1 - b.z;
+        var m = Math.min(l, r, t, bo);
+        if (m === l) b.x = c.x0 - rad; else if (m === r) b.x = c.x1 + rad;
+        else if (m === t) b.z = c.z0 - rad; else b.z = c.z1 + rad;
+      } else {
+        b.x += dx/d * push; b.z += dz/d * push;
+      }
+      b.speed *= -0.12;
+      hit = true;
+    }
+  }
+  /* world edge */
+  var lim = 250;
+  if (b.x < -lim) { b.x = -lim; b.speed *= -0.2; }
+  if (b.x > lim) { b.x = lim; b.speed *= -0.2; }
+  if (b.z < -lim) { b.z = -lim; b.speed *= -0.2; }
+  if (b.z > lim) { b.z = lim; b.speed *= -0.2; }
+  return hit;
+}
+
+/* is the bus on asphalt? */
+function onRoad(x, z){
+  var inX = x > R.x0 - R.half && x < R.x1 + R.half;
+  var inZ = z > R.z0 - R.half && z < R.z1 + R.half;
+  if (!inX || !inZ) return false;
+  var dEdgeX = Math.min(Math.abs(x - R.x0), Math.abs(x - R.x1));
+  var dEdgeZ = Math.min(Math.abs(z - R.z0), Math.abs(z - R.z1));
+  return dEdgeX < R.half + 0.2 || dEdgeZ < R.half + 0.2;
+}
+
+/* ---------- physics ---------- */
+function step(dt){
+  var b = G.bus;
+  var maxF = onRoad(b.x, b.z) ? 17.5 : 10;
+  var accel = 9.5, brakeP = 17;
+
+  if (input.gas) b.speed += accel * dt;
+  else if (input.brake) {
+    if (b.speed > 0.3) b.speed -= brakeP * dt;
+    else b.speed -= 5.5 * dt;                  /* reverse */
+  } else {
+    b.speed -= Math.sign(b.speed) * 4.2 * dt;  /* engine braking */
+  }
+  /* drag */
+  b.speed -= b.speed * Math.abs(b.speed) * 0.0042 * dt;
+  if (b.speed > maxF) b.speed += (maxF - b.speed) * Math.min(1, dt * 3);
+  if (b.speed < -6) b.speed = -6;
+  if (Math.abs(b.speed) < 0.06) b.speed = 0;
+
+  /* steering: strong at low speed, gentler when fast */
+  var sp = Math.abs(b.speed);
+  var grip = Math.min(1, sp / 4.5) * (1 - Math.min(0.45, sp / 55));
+  var steerTarget = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+  b.steer += (steerTarget - b.steer) * Math.min(1, dt * 9);
+  var yawRate = b.steer * 1.15 * grip * (b.speed >= 0 ? 1 : -1);
+  b.yaw += yawRate * dt;
+
+  b.x += Math.sin(b.yaw) * b.speed * dt;
+  b.z += Math.cos(b.yaw) * b.speed * dt;
+
+  collide(b);
+  b.bob += Math.abs(b.speed) * dt * 1.6;
+
+  G.time += dt;
+
+  /* ---- passengers spawn at the stops ---- */
+  G.spawnTimer -= dt;
+  var waitTotal = G.waiting.length;
+  if (G.spawnTimer <= 0 && waitTotal < 5) {
+    var si = Math.floor(Math.random() * W.stops.length);
+    if (si === G.dest) si = (si + 1) % W.stops.length;
+    var st = W.stops[si];
+    var n = 1 + (Math.random() < 0.4 ? 1 : 0);
+    for (var i = 0; i < n && G.waiting.length < 6; i++) {
+      var t = (Math.random() - 0.5) * 4.5;
+      G.waiting.push({stop: si, ox: st.ax ? 0 : t, oz: st.ax ? t : 0});
+    }
+    G.spawnTimer = 5 + Math.random() * 5;
+  }
+
+  /* ---- pick up ---- */
+  for (var s = 0; s < W.stops.length; s++) {
+    var stop = W.stops[s];
+    var dx = b.x - stop.x, dz = b.z - stop.z;
+    if (dx*dx + dz*dz < PICK_R*PICK_R && Math.abs(b.speed) < STOP_SPEED && G.onboard < CAP) {
+      var here = G.waiting.filter(function(w){ return w.stop === s; });
+      if (here.length) {
+        var take = Math.min(here.length, CAP - G.onboard);
+        G.waiting = G.waiting.filter(function(w){ return w.stop !== s; });
+        G.onboard += take;
+        /* destination: the stop farthest from here */
+        var best = -1, bd = -1;
+        for (var k = 0; k < W.stops.length; k++) {
+          if (k === s) continue;
+          var d = Math.hypot(W.stops[k].x - stop.x, W.stops[k].z - stop.z);
+          if (d > bd) { bd = d; best = k; }
+        }
+        if (G.dest !== best) { G.dest = best; G.tripStart = G.time; }
+        toast(take > 1 ? ('ركب ' + take + ' ركاب') : 'ركب راكب');
+        blip(660, 0.09);
+      }
+    }
+  }
+
+  /* ---- drop off ---- */
+  if (G.onboard > 0 && G.dest >= 0) {
+    var d2 = W.stops[G.dest];
+    var ddx = b.x - d2.x, ddz = b.z - d2.z;
+    if (ddx*ddx + ddz*ddz < PICK_R*PICK_R && Math.abs(b.speed) < STOP_SPEED) {
+      var fare = 5 * G.onboard;
+      var fast = (G.time - G.tripStart) < 75 ? G.onboard * 2 : 0;
+      G.money += fare + fast;
+      G.trips++;
+      toast('نزّل الركاب  +' + (fare + fast) + ' ج.م');
+      blip(880, 0.12); setTimeout(function(){ blip(1180, 0.1); }, 90);
+      G.onboard = 0; G.dest = -1;
+      G.tripStart = 0;
+      if (G.money > G.best) G.best = G.money;
+      saveProgress();
+    }
+  }
+}
+
+function toast(t){ G.msg = t; G.msgT = 2.4; }
+
+/* ---------- audio ---------- */
+var AC = null, engine = null, engineGain = null, muted = false;
+function audioInit(){
+  if (AC || muted) return;
+  try {
+    AC = new (window.AudioContext || window.webkitAudioContext)();
+    engine = AC.createOscillator();
+    var o2 = AC.createOscillator();
+    var filt = AC.createBiquadFilter();
+    engineGain = AC.createGain();
+    engine.type = 'sawtooth'; engine.frequency.value = 60;
+    o2.type = 'square'; o2.frequency.value = 31;
+    filt.type = 'lowpass'; filt.frequency.value = 420;
+    engineGain.gain.value = 0.0;
+    engine.connect(filt); o2.connect(filt); filt.connect(engineGain); engineGain.connect(AC.destination);
+    engine.start(); o2.start();
+    engine._o2 = o2;
+  } catch (e) { AC = null; }
+}
+function engineSound(speed){
+  if (!AC || !engineGain) return;
+  var v = Math.min(1, Math.abs(speed) / 21);
+  engineGain.gain.value = 0.03 + v * 0.05;
+  engine.frequency.value = 55 + v * 70;
+  engine._o2.frequency.value = 27 + v * 34;
+}
+function blip(freq, dur){
+  if (!AC || muted) return;
+  try {
+    var o = AC.createOscillator(), g = AC.createGain();
+    o.type = 'sine'; o.frequency.value = freq;
+    g.gain.value = 0.12;
+    g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + dur);
+    o.connect(g); g.connect(AC.destination);
+    o.start(); o.stop(AC.currentTime + dur + 0.02);
+  } catch (e) {}
+}
+
+/* ---------- HUD ---------- */
+var HUD = {};
+function hudInit(){
+  HUD.money = document.getElementById('money');
+  HUD.trips = document.getElementById('trips');
+  HUD.seats = document.getElementById('seats');
+  HUD.job = document.getElementById('job');
+  HUD.jobName = document.getElementById('jobName');
+  HUD.dist = document.getElementById('dist');
+  HUD.arrow = document.getElementById('arrow');
+  HUD.speed = document.getElementById('speed');
+  HUD.msg = document.getElementById('msg');
+  HUD.map = document.getElementById('map');
+  HUD.mapCtx = HUD.map.getContext('2d');
+  HUD.map.width = 200; HUD.map.height = 200;
+}
+function hudUpdate(){
+  HUD.money.textContent = G.money;
+  HUD.trips.textContent = G.trips;
+  HUD.seats.textContent = G.onboard + '/' + CAP;
+  HUD.speed.textContent = Math.round(Math.abs(G.bus.speed) * 3.6);
+  if (G.onboard > 0 && G.dest >= 0) {
+    var st = W.stops[G.dest];
+    HUD.jobName.textContent = 'وصّلهم: ' + st.name;
+    var d = Math.hypot(st.x - G.bus.x, st.z - G.bus.z);
+    HUD.dist.textContent = Math.round(d) + ' م';
+    var ang = Math.atan2(st.x - G.bus.x, st.z - G.bus.z) - G.bus.yaw;
+    HUD.arrow.style.transform = 'rotate(' + (-ang) + 'rad)';
+    HUD.job.className = 'job go';
+  } else {
+    /* point at the nearest stop that has people waiting */
+    var best = -1, bd = 1e9;
+    for (var i = 0; i < G.waiting.length; i++) {
+      var w = W.stops[G.waiting[i].stop];
+      var dd = Math.hypot(w.x - G.bus.x, w.z - G.bus.z);
+      if (dd < bd) { bd = dd; best = G.waiting[i].stop; }
+    }
+    if (best >= 0) {
+      var s2 = W.stops[best];
+      HUD.jobName.textContent = 'خد ركاب من: ' + s2.name;
+      HUD.dist.textContent = Math.round(bd) + ' م';
+      var a2 = Math.atan2(s2.x - G.bus.x, s2.z - G.bus.z) - G.bus.yaw;
+      HUD.arrow.style.transform = 'rotate(' + (-a2) + 'rad)';
+      HUD.job.className = 'job wait';
+    } else {
+      HUD.jobName.textContent = 'لف على المواقف';
+      HUD.dist.textContent = '';
+      HUD.job.className = 'job';
+    }
+  }
+  if (G.msgT > 0) { HUD.msg.textContent = G.msg; HUD.msg.style.opacity = Math.min(1, G.msgT * 2); }
+  else HUD.msg.style.opacity = 0;
+}
+function mapDraw(){
+  var c = HUD.mapCtx, s = 200, pad = 16;
+  var sx = (s - pad*2) / (R.x1 - R.x0 + 2*R.half);
+  var sz = (s - pad*2) / (R.z1 - R.z0 + 2*R.half);
+  var k = Math.min(sx, sz);
+  function px(x){ return pad + (x - R.x0 + R.half) * k; }
+  function pz(z){ return pad + (z - R.z0 + R.half) * k; }
+  c.clearRect(0, 0, s, s);
+  c.fillStyle = 'rgba(8,20,14,0.55)';
+  c.fillRect(0, 0, s, s);
+  c.strokeStyle = 'rgba(255,255,255,0.30)';
+  c.lineWidth = 9;
+  c.beginPath();
+  c.rect(px(R.x0), pz(R.z0), (R.x1 - R.x0) * k, (R.z1 - R.z0) * k);
+  c.stroke();
+  for (var i = 0; i < W.stops.length; i++) {
+    var st = W.stops[i];
+    var has = G.waiting.some(function(w){ return w.stop === i; });
+    c.fillStyle = (G.dest === i) ? '#ffd34d' : (has ? '#7ee08a' : 'rgba(255,255,255,0.35)');
+    c.beginPath(); c.arc(px(st.x), pz(st.z), (G.dest === i || has) ? 7 : 5, 0, 7); c.fill();
+  }
+  var bx = px(G.bus.x), bz = pz(G.bus.z);
+  c.save(); c.translate(bx, bz); c.rotate(-G.bus.yaw + Math.PI);
+  c.fillStyle = '#fff';
+  c.beginPath(); c.moveTo(0, -9); c.lineTo(6.5, 7); c.lineTo(-6.5, 7); c.closePath(); c.fill();
+  c.restore();
+}
+
+/* ==== main.js ==== */
+/* main.js - setup, loop, input, drawing */
+'use strict';
+
+var canvas = document.getElementById('gl');
+var R2 = new Renderer(canvas);
+var atlas = makeAtlas();
+var tex = R2.texture(atlas.canvas);
+
+/* ---- build the town ---- */
+var mWorld = new Mesh();
+buildWorld(mWorld);
+for (var i = 0; i < W.palms.length; i++) palm(mWorld, W.palms[i].x, W.palms[i].z, W.palms[i].s);
+for (var j = 0; j < W.lamps.length; j++) lamp(mWorld, W.lamps[j].x, W.lamps[j].z, W.lamps[j].dir, W.lamps[j].axis);
+for (var k = 0; k < W.stops.length; k++) shelter(mWorld, W.stops[k], atlas);
+
+/* marker (destination beacon) */
+function beaconMesh(m){
+  pyramid(m, 0, 0, 0, 1.3, 1.0, col(0xffd34d));
+  pyramid(m, 0, -1.0, 0, 1.3, -1.0, col(0xffb300));
+}
+var mBeacon = new Mesh(); beaconMesh(mBeacon);
+/* soft shadow under the bus */
+var mShadow = new Mesh();
+mShadow.ground(-1.25, -3.6, 1.25, 3.6, 0, col(0x000000));
+
+var mBusS = new Mesh(), mBusT = new Mesh();
+buildBus(mBusS, mBusT, atlas);
+var mPerson = new Mesh(); buildPerson(mPerson);
+
+var gWorld = R2.upload(mWorld), gBusS = R2.upload(mBusS), gBusT = R2.upload(mBusT);
+var gPerson = R2.upload(mPerson), gBeacon = R2.upload(mBeacon), gShadow = R2.upload(mShadow);
+
+var STAT = {verts: gWorld.n + gBusS.n, tris: (gWorld.n + gBusS.n) / 3, draws: 0};
+
+/* parked microbuses waiting on the opposite side of the road */
+var PARKED = [
+  {x: -50, z: 42.6, yaw: -Math.PI/2, tint: [0.92, 1.04, 0.96]},
+  {x: 26,  z: 42.6, yaw: -Math.PI/2, tint: [1.06, 0.97, 0.94]},
+  {x: 66.8, z: 26,  yaw: 0,          tint: [0.96, 1.02, 1.05]},
+  {x: -66.8, z: -14, yaw: Math.PI,   tint: [1.0, 1.0, 1.0]}
+];
+for (var pz = 0; pz < PARKED.length; pz++) {
+  var pk = PARKED[pz];
+  var hw = (Math.abs(Math.sin(pk.yaw)) > 0.5) ? 3.8 : 1.25;
+  var hd = (Math.abs(Math.sin(pk.yaw)) > 0.5) ? 1.25 : 3.8;
+  W.colliders.push({x0: pk.x - hw, z0: pk.z - hd, x1: pk.x + hw, z1: pk.z + hd});
+}
+
+/* ---- resolution ---- */
+var baseScale = 1;
+function fit(){
+  var w = window.innerWidth, h = window.innerHeight;
+  var target = 250000;                 /* device pixels budget */
+  var s = Math.min(0.7, Math.sqrt(target / (w * h)));
+  baseScale = Math.max(0.42, s);
+  applyScale();
+}
+var quality = 1;
+function applyScale(){
+  R2.resize(window.innerWidth, window.innerHeight, baseScale * quality);
+  canvas.style.width = '100%';
+  canvas.style.height = '100%';
+}
+window.addEventListener('resize', fit);
+window.addEventListener('orientationchange', function(){ setTimeout(fit, 200); });
+
+/* ---- input ---- */
+function bindBtn(id, key){
+  var el = document.getElementById(id);
+  if (!el) return;
+  function down(e){
+    e.preventDefault();
+    input[key] = 1; el.classList.add('on');
+    audioInit(); if (AC && AC.state === 'suspended') AC.resume();
+  }
+  function up(e){ input[key] = 0; el.classList.remove('on'); }
+  el.addEventListener('pointerdown', down, {passive:false});
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointercancel', up);
+  el.addEventListener('pointerleave', up);
+  el.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+}
+bindBtn('bLeft', 'left'); bindBtn('bRight', 'right');
+bindBtn('bGas', 'gas');   bindBtn('bBrake', 'brake');
+
+var KEYMAP = {ArrowLeft:'left', a:'left', A:'left', ArrowRight:'right', d:'right', D:'right',
+              ArrowUp:'gas', w:'gas', W:'gas', ArrowDown:'brake', s:'brake', S:'brake'};
+window.addEventListener('keydown', function(e){
+  var k = KEYMAP[e.key];
+  if (k) { input[k] = 1; e.preventDefault(); }
+});
+window.addEventListener('keyup', function(e){
+  var k = KEYMAP[e.key];
+  if (k) { input[k] = 0; e.preventDefault(); }
+});
+
+/* ---- start / pause ---- */
+function startGame(){
+  document.getElementById('start').classList.add('hide');
+  G.running = true;
+  audioInit();
+  if (AC && AC.state === 'suspended') AC.resume();
+}
+document.getElementById('go').addEventListener('click', startGame);
+document.getElementById('pause').addEventListener('click', function(){
+  G.paused = !G.paused;
+  document.getElementById('paused').classList.toggle('hide', !G.paused);
+});
+document.getElementById('resume').addEventListener('click', function(){
+  G.paused = false;
+  document.getElementById('paused').classList.add('hide');
+});
+document.addEventListener('visibilitychange', function(){
+  if (document.hidden) { G.paused = true; document.getElementById('paused').classList.remove('hide'); }
+});
+
+/* ---- camera ---- */
+function insideBuilding(x, z){
+  for (var i = 0; i < W.colliders.length; i++) {
+    var c = W.colliders[i];
+    if (x > c.x0 - 1.2 && x < c.x1 + 1.2 && z > c.z0 - 1.2 && z < c.z1 + 1.2) return true;
+  }
+  return false;
+}
+function updateCamera(dt){
+  var b = G.bus;
+  var dist = 11.8, high = 4.35;
+  var tx = b.x - Math.sin(b.yaw) * dist;
+  var tz = b.z - Math.cos(b.yaw) * dist;
+  var ty = high;
+  /* keep the camera out of buildings: pull it toward the bus if it clips */
+  var bestX = b.x + (tx - b.x) * 0.3, bestZ = b.z + (tz - b.z) * 0.3;
+  for (var st = 1; st <= 4; st++) {
+    var f = st / 4;
+    var qx = b.x + (tx - b.x) * f, qz = b.z + (tz - b.z) * f;
+    if (insideBuilding(qx, qz)) break;
+    bestX = qx; bestZ = qz;
+  }
+  tx = bestX; tz = bestZ;
+  var k = 1 - Math.exp(-7 * dt);
+  if (!G.cam.init) { G.cam.x = tx; G.cam.y = ty; G.cam.z = tz; G.cam.init = true; }
+  G.cam.x += (tx - G.cam.x) * k;
+  G.cam.y += (ty - G.cam.y) * k;
+  G.cam.z += (tz - G.cam.z) * k;
+  var lookAhead = 9;
+  R2.begin([G.cam.x, G.cam.y, G.cam.z],
+           [b.x + Math.sin(b.yaw) * lookAhead, 2.15, b.z + Math.cos(b.yaw) * lookAhead],
+           62);
+}
+
+/* ---- draw ---- */
+var tmpM = m4new(), tmpM2 = m4new();
+function draw(){
+  STAT.draws = 0;
+  R2.sky([0.42, 0.63, 0.83], [0.80, 0.89, 0.93]); STAT.draws++;
+  R2.solid(gWorld, null, [1,1,1]); STAT.draws++;
+
+  /* bus shadow */
+  m4trs(tmpM, G.bus.x, 0.14, G.bus.z, G.bus.yaw, 0, 1, 1, 1);
+  R2.solid(gShadow, tmpM, [1,1,1], 0.30); STAT.draws++;
+
+  /* bus */
+  var bobY = Math.sin(G.bus.bob * 2) * 0.012;
+  m4trs(tmpM, G.bus.x, bobY, G.bus.z, G.bus.yaw, 0, 1, 1, 1);
+  R2.solid(gBusS, tmpM, [1,1,1]); STAT.draws++;
+  R2.textured(gBusT, tmpM, tex); STAT.draws++;
+
+  /* parked microbuses */
+  for (var pi = 0; pi < PARKED.length; pi++) {
+    var pk = PARKED[pi];
+    m4trs(tmpM2, pk.x, 0, pk.z, pk.yaw, 0, 1, 1, 1);
+    R2.solid(gBusS, tmpM2, pk.tint); STAT.draws++;
+    R2.textured(gBusT, tmpM2, tex); STAT.draws++;
+  }
+
+  /* waiting passengers */
+  for (var i = 0; i < G.waiting.length; i++) {
+    var w = G.waiting[i], st = W.stops[w.stop];
+    var px = st.x + w.ox, pz = st.z + w.oz;
+    var face = Math.atan2(-st.ax, -st.az);
+    var bob = Math.sin(G.time * 1.7 + i) * 0.04;
+    m4trs(tmpM2, px, bob, pz, face, 0, 1, 1, 1);
+    R2.solid(gPerson, tmpM2, [1,1,1]); STAT.draws++;
+  }
+
+  /* destination beacon */
+  if (G.dest >= 0 && G.onboard > 0) {
+    var ds = W.stops[G.dest];
+    var by = 6.8 + Math.sin(G.time * 2.2) * 0.35;
+    m4trs(tmpM2, ds.x, by, ds.z, G.time * 1.6, 0, 1, 1, 1);
+    R2.solid(gBeacon, tmpM2, [1,1,1]); STAT.draws++;
+  }
+}
+
+/* ---- loop ---- */
+var last = 0, acc = 0, fpsFrames = 0, fpsTime = 0, lastRender = 0, frameMs = 0;
+var auto = /[?&]auto=1/.test(location.search);
+if (auto) { G.waiting = [{stop:0, ox:0, oz:0}, {stop:0, ox:1.6, oz:0}]; }
+
+var AP = {hold: 0};
+var STOP_AIM = W.stops.map(function(st){
+  return [st.x - st.ax * 4.2, st.z - st.az * 4.2];
+});
+var STOP_IDX = STOP_AIM.map(function(a){ return nearestRoute(a[0], a[1]); });
+
+function nextStopAhead(){
+  var i = nearestRoute(G.bus.x, G.bus.z), best = 0, bestD = 1e9;
+  for (var s = 0; s < W.stops.length; s++) {
+    var d = (STOP_IDX[s] - i + ROUTE.length) % ROUTE.length;
+    if (d < bestD) { bestD = d; best = s; }
+  }
+  return best;
+}
+function autopilot(){
+  var b = G.bus;
+  var i = nearestRoute(b.x, b.z);
+  var t = ROUTE[(i + 5) % ROUTE.length];
+  var si = nextStopAhead();
+  var aim = STOP_AIM[si];
+  var dStop = Math.hypot(aim[0] - b.x, aim[1] - b.z);
+  var wantStop = (G.dest === si && G.onboard > 0) ||
+                 (G.waiting.some(function(w){ return w.stop === si; }) && G.onboard < CAP);
+  var desired, err;
+  if (wantStop && dStop < 14) {
+    desired = Math.atan2(aim[0] - b.x, aim[1] - b.z);
+  } else {
+    desired = Math.atan2(t[0] - b.x, t[1] - b.z);
+  }
+  err = desired - b.yaw;
+  while (err > Math.PI) err -= Math.PI * 2;
+  while (err < -Math.PI) err += Math.PI * 2;
+  input.left = err > 0.05 ? 1 : 0;
+  input.right = err < -0.05 ? 1 : 0;
+
+  if (wantStop && dStop < 8.5) {
+    input.gas = 0; input.brake = 1;
+    if (Math.abs(b.speed) < 1.2) AP.hold += 1/60; else AP.hold = 0;
+  } else {
+    AP.hold = 0;
+    input.gas = Math.abs(err) < 0.45 ? 1 : 0;
+    input.brake = (Math.abs(err) > 0.6 && Math.abs(b.speed) > 7) ? 1 : 0;
+  }
+}
+
+function frame(now){
+  requestAnimationFrame(frame);
+  if (!last) last = now;
+  var dt = (now - last) / 1000;
+  last = now;
+  if (dt > 0.2) dt = 0.2;
+
+  if (G.running && !G.paused) {
+    if (auto) autopilot();
+    acc += dt;
+    var n = 0;
+    while (acc >= 1 / 60 && n < 5) { step(1 / 60); acc -= 1 / 60; n++; }
+    if (acc > 0.5) acc = 0;
+    engineSound(G.bus.speed);
+    if (G.msgT > 0) G.msgT -= dt;
+  }
+
+  /* 30 fps render cap */
+  if (now - lastRender < 31) return;
+  var t0 = performance.now();
+  lastRender = now;
+  updateCamera(dt);
+  draw();
+  hudUpdate();
+  mapDraw();
+  frameMs = frameMs * 0.9 + (performance.now() - t0) * 0.1;
+
+  /* adaptive quality */
+  fpsFrames++;
+  fpsTime += dt;
+  if (fpsTime > 2.5) {
+    var fps = fpsFrames / fpsTime;
+    if (fps < 24 && quality > 0.64) { quality = Math.max(0.64, quality - 0.12); applyScale(); }
+    else if (fps > 46 && quality < 1) { quality = Math.min(1, quality + 0.08); applyScale(); }
+    fpsFrames = 0; fpsTime = 0;
+  }
+}
+
+loadProgress();
+
+/* ---- boot ---- */
+var BOOT_T0 = performance.now();
+fit();
+hudInit();
+G.bus.x = -22; G.bus.z = R.z1 + 3.25; G.bus.yaw = Math.PI * 0.5;
+var BOOT_MS = Math.round(performance.now() - BOOT_T0);
+requestAnimationFrame(frame);
+
+/* test hooks */
+window.__game = G;
+window.__stats = function(){
+  return {tris: STAT.tris, verts: STAT.verts, draws: STAT.draws, frameMs: Math.round(frameMs), bootMs: BOOT_MS,
+          money: G.money, trips: G.trips, onboard: G.onboard, dest: G.dest,
+          waiting: G.waiting.length, speed: Math.round(G.bus.speed * 3.6),
+          buf: R2.w + 'x' + R2.h, scale: quality};
+};
+window.__seed = function(onboard, waiting){
+  G.onboard = onboard || 0;
+  G.dest = waiting ? 2 : -1;
+  G.waiting = [];
+  for (var s = 0; s < (waiting || 0); s++) G.waiting.push({stop: 0, ox: (s - 1) * 1.6, oz: 0});
+};
+
+</script>
+<script src="pwa.js" defer></script>
+<script src="metrics.js" defer></script>
+<script>window.INSTALL_ACCENT='#1E7A45';</script>
+<script>window.APK_FILE='microbus-v1.1.0.apk';</script>
+<script src="install-ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+name = "mashhad-img"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+# Uncomment after you add Workers AI in the dashboard (optional, better than the proxy):
+# [ai]
+# binding = "AI"

@@ -1,0 +1,19 @@
+{
+  "name": "عالم الزراعة المصرية",
+  "short_name": "عالم الزراعة",
+  "description": "نزرع العلم قبل الزرع — موسوعة زراعية مصرية شاملة.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./?src=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F6F7F2",
+  "theme_color": "#17663A",
+  "categories": ["education", "productivity", "lifestyle"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
