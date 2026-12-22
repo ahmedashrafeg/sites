@@ -1,11 +1,11 @@
 /* تخزين كل ملفات التطبيق للعمل بدون إنترنت */
-var CACHE = 'hasanat-v2';
+var CACHE = 'hasanat-v3';
 var FILES = [
   './', './index.html', './css/app.css',
   './js/hijri-data.js', './js/hijri.js', './js/prayer.js', './js/data.js', './js/app.js',
-  './manifest.webmanifest', './img/icon-192.png', './img/icon-512.png',
+  './manifest.webmanifest', './download.html', './img/icon-192.png', './img/icon-512.png',
   './fonts/Cairo.ttf', './fonts/Amiri-Regular.ttf', './fonts/Amiri-Bold.ttf',
-  './audio/adhan-fakhry.mp3', './audio/adhan-aaqib.mp3'
+  './audio/adhan-fakhry.mp3', './audio/adhan-aaqib.mp3', './audio/adhan-hassan.mp3'
 ];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));

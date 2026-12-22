@@ -281,3 +281,5 @@ html[data-theme="dark"] .prayer-row .ico { color: var(--gold-soft); }
 html[data-theme="dark"] .list-item .em { color: var(--gold-soft); }
 .compass .needle .arrow { line-height: 0; color: var(--green-700); }
 html[data-theme="dark"] .compass .needle .arrow { color: var(--gold-soft); }
+input[type="range"] { accent-color: var(--green-700); width: 100%; height: 28px; }
+html[data-theme="dark"] input[type="range"] { accent-color: var(--gold); }
