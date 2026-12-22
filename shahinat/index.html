@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>شاحنات القاهرة — لعبة سواقة على طرق مصر</title>
+<meta name="description" content="شاحنات القاهرة: لعبة سواقة شاحنة على طرق مصر الزراعية والصحراوية، مشاوير المنوفية والمحافظات، مساعد جوه الكابينة، وتشتغل من غير نت.">
+<link rel="icon" href="icon.png">
+<style>
+  :root{
+    --gold:#e0a92b; --gold2:#ffd86b; --dark:#0d1f22; --dark2:#123238; --sand:#f0dfb8; --red:#b7372c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:'Segoe UI','Tahoma','Noto Naskh Arabic',system-ui,sans-serif;
+    background:
+      radial-gradient(1200px 600px at 80% -10%, #1d4a52 0%, transparent 60%),
+      linear-gradient(180deg,#0b1a1d 0%,#0d2327 55%,#0a1618 100%);
+    color:#eef3f0;min-height:100vh;
+  }
+  a{color:inherit}
+  .wrap{max-width:980px;margin:0 auto;padding:24px 18px 56px}
+
+  header.hero{display:flex;gap:20px;align-items:center;flex-wrap:wrap;padding:14px 0 8px}
+  .icon{width:104px;height:104px;border-radius:24px;border:3px solid rgba(255,216,107,.75);
+    box-shadow:0 10px 26px rgba(0,0,0,.55);flex:0 0 auto}
+  .hero h1{margin:0;font-size:40px;line-height:1.1;color:var(--gold2);
+    text-shadow:0 3px 0 #000,0 0 26px rgba(224,169,43,.35)}
+  .hero p{margin:8px 0 0;font-size:16px;color:#cfdcd6;max-width:520px;line-height:1.6}
+  .badges{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .badge{font-size:12px;padding:4px 10px;border-radius:20px;background:rgba(224,169,43,.14);
+    border:1px solid rgba(224,169,43,.4);color:#f2e2b8}
+
+  .install{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:22px 0 6px}
+  .btn-install{
+    display:inline-flex;align-items:center;gap:10px;
+    background:linear-gradient(180deg,#ffd86b,#e0a92b);
+    color:#22190a;text-decoration:none;font-weight:800;font-size:22px;
+    padding:16px 34px;border-radius:16px;border:none;
+    box-shadow:0 8px 0 #8a6512,0 14px 30px rgba(0,0,0,.5);
+    transition:transform .08s ease, box-shadow .08s ease;
+  }
+  .btn-install:active{transform:translateY(5px);box-shadow:0 3px 0 #8a6512}
+  .btn-install svg{width:26px;height:26px}
+  .meta{font-size:13px;color:#9fb3ad;line-height:1.7}
+  .note{margin:10px 0 0;font-size:13.5px;color:#c9d6d0;background:rgba(255,255,255,.04);
+    border:1px dashed rgba(224,169,43,.45);border-radius:12px;padding:10px 14px;line-height:1.7}
+  .note b{color:var(--gold2)}
+
+  h2.sec{font-size:20px;color:var(--gold2);margin:34px 0 12px;display:flex;align-items:center;gap:10px}
+  h2.sec:before{content:'';width:6px;height:22px;border-radius:3px;background:linear-gradient(180deg,#ffd86b,#b7372c)}
+
+  .shots{display:flex;gap:14px;overflow-x:auto;padding:4px 2px 14px;scroll-snap-type:x mandatory}
+  .shots img{width:min(78vw,420px);flex:0 0 auto;border-radius:14px;border:2px solid rgba(224,169,43,.35);
+    box-shadow:0 10px 24px rgba(0,0,0,.5);scroll-snap-align:start}
+
+  .feats{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+  .feat{background:rgba(255,255,255,.045);border:1px solid rgba(255,216,107,.16);
+    border-radius:14px;padding:14px 16px}
+  .feat h3{margin:0 0 6px;font-size:15px;color:#ffe9a8}
+  .feat p{margin:0;font-size:13.5px;color:#c3d2cc;line-height:1.65}
+
+  .steps{counter-reset:s;list-style:none;padding:0;margin:0}
+  .steps li{counter-increment:s;position:relative;padding:10px 46px 10px 12px;margin-bottom:8px;
+    background:rgba(255,255,255,.035);border-radius:12px;font-size:14px;color:#d5e1db;line-height:1.6}
+  .steps li:before{content:counter(s);position:absolute;right:12px;top:10px;width:24px;height:24px;
+    border-radius:50%;background:var(--gold);color:#22190a;font-weight:800;text-align:center;line-height:24px;font-size:13px}
+
+  footer{margin-top:36px;padding-top:16px;border-top:1px solid rgba(255,255,255,.08);
+    font-size:12.5px;color:#8fa39d;line-height:1.8}
+  .kbd{font-family:inherit;background:rgba(255,255,255,.08);padding:1px 6px;border-radius:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <img class="icon" src="icon.png" alt="أيقونة شاحنات القاهرة">
+    <div>
+      <h1>شاحنات القاهرة</h1>
+      <p>سواقة شاحنة نقل على طرق مصر الزراعية والصحراوية. اختار مشوارك من المنوفية لكل المحافظات، ووصل الحمولة للسلام.</p>
+      <div class="badges">
+        <span class="badge">تعمل بدون إنترنت</span>
+        <span class="badge">أندرويد ٥ وأحدث</span>
+        <span class="badge">بالعربي المصري</span>
+        <span class="badge">حجم صغير</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="install">
+    <a class="btn-install" href="shahinat-1.0.apk" download="shahinat-1.0.apk">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 21h16"/>
+      </svg>
+      ثبّت التطبيق
+    </a>
+    <div class="meta">
+      الإصدار 1.0 · ملف APK · <span id="sz">222 كيلوبايت</span><br>
+      مش محتاج نت ولا صلاحيات — كل حاجة جوه الملف.
+    </div>
+  </div>
+
+  <p class="note">
+    لو جوجل بلاي وقف التثبيت، دوس <b>مزيد من التفاصيل</b> ← <b>تثبيت على أي حال</b>.
+  </p>
+
+  <h2 class="sec">صور من اللعبة</h2>
+  <div class="shots">
+    <img src="shots/shot1.png" alt="سواقة على الطريق الزراعي">
+    <img src="shots/shot2.png" alt="الموبايل والمحادثة مع المساعد">
+    <img src="shots/shot3.png" alt="خريطة المشاوير">
+    <img src="shots/shot4.png" alt="صفحة البروفايل">
+    <img src="shots/shot5.png" alt="شاشة الوصول والتسليم">
+  </div>
+
+  <h2 class="sec">إيه اللي جوه اللعبة</h2>
+  <div class="feats">
+    <div class="feat">
+      <h3>خريطة مشاوير</h3>
+      <p>المنوفية كلها الأول: شبين الكوم، منوف، الشهداء، الباجور، قويسنا، تلا، أشمون، بركة السبع، السادات، سرس الليان — وبعدين من القاهرة لكل محافظة، ومشاوير نقل دولي.</p>
+    </div>
+    <div class="feat">
+      <h3>سواقة بتحس فيها بالوزن</h3>
+      <p>تسارع وفرملة تدريجية، غيارات، ميل في المنحنيات، فرامل هواء، وكلاكس. صوت الموتور بيتغير مع السرعة والغيار.</p>
+    </div>
+    <div class="feat">
+      <h3>عم صابر معاك</h3>
+      <p>مساعد جوه الكابينة بيتكلم معاك على المطبات والبنزين والخطر، وبتفتح الموبايل وتسأله: فين إحنا؟ البنزين كام؟ هنسلم امتى؟</p>
+    </div>
+    <div class="feat">
+      <h3>طريق حي</h3>
+      <p>ميكروباصات وعربيات نقل، حفر ومطبات، ناس بتعدي الطريق، جراكين بنزين، وقرى صعيدية وصحرا في نص المشوار.</p>
+    </div>
+    <div class="feat">
+      <h3>فلوس ومستويات</h3>
+      <p>كل مشوار بيديك فلوس ومكافأة، والفلوس والمستوى وأطول مسافة بيتحفظوا على جهازك وتفضل موجودة بعد ما تقفل اللعبة.</p>
+    </div>
+    <div class="feat">
+      <h3>خفيفة على الموبايل</h3>
+      <p>مبنية على WebView خفيف، بتشتغل على موبايلات ضعيفة، ومن غير أي طلب شبكة خالص.</p>
+    </div>
+  </div>
+
+  <h2 class="sec">إزاي تثبتها</h2>
+  <ol class="steps">
+    <li>دوس زرار <b>ثبّت التطبيق</b> فوق، ووافق على تنزيل الملف.</li>
+    <li>افتح الملف من إشعار التنزيل أو من مجلد <span class="kbd">Download</span>.</li>
+    <li>لو ظهرت رسالة إن التثبيت من مصدر غير معروف، اختار <b>الإعدادات</b> ← اسمح للتطبيق (كروم) بالتثبيت، وبعدها ارجع ودوس تثبيت.</li>
+    <li>افتح اللعبة، دوس <b>المشاوير</b>، واختار أول مشوار: شبين الكوم ← منوف.</li>
+  </ol>
+
+  <footer>
+    شاحنات القاهرة — لأحمد الشريف.<br>
+    اللعبة محتاجة أندرويد ٥ (5.0) أو أحدث، وبتشتغل أفقي. مفيش نت، مفيش إعلانات، مفيش صلاحيات.
+  </footer>
+</div>
+<script>
+  (function () {
+    var a = document.querySelector('.btn-install');
+    if (a && a.addEventListener) {
+      a.addEventListener('click', function () {
+        var m = document.querySelector('.meta');
+        if (m) setTimeout(function () { m.innerHTML = 'لو مفيش تنزيل بدأ، <a href="shahinat-1.0.apk">دوس هنا للتحميل المباشر</a>.'; }, 1200);
+      });
+    }
+  })();
+</script>
+</body>
+</html>
