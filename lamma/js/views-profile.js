@@ -39,7 +39,6 @@ async function renderProfile(username) {
 
     view.innerHTML = profileHeaderHtml(p, { actions }) +
       `<div class="section-title">البوستات</div><div id="profile-posts">${loading()}</div>`;
-    if (window.InstallUI) view.insertAdjacentHTML('beforeend', InstallUI.card());
     bindPostCards(view);
 
     const posts = await listFeed({ authorId: p.id, limit: 30 });
