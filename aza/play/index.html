@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>ليلة العزاء</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;
+     -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  html,body{width:100%;height:100%;overflow:hidden;background:#000;
+     font-family:"Noto Naskh Arabic","Noto Sans Arabic","Droid Arabic Naskh",system-ui,sans-serif;
+     color:#cfc6ba;touch-action:none;overscroll-behavior:none}
+  #wrap{position:fixed;inset:0;background:#000}
+  canvas{position:absolute;inset:0;display:block;background:#000}
+  .hide{display:none!important}
+
+  /* ---------- HUD ---------- */
+  #hud{position:absolute;inset:0;pointer-events:none}
+  #hudTop{position:absolute;top:0;right:0;left:0;display:flex;align-items:center;gap:8px;
+     padding:10px 12px;font-size:15px;color:#a89c8d;
+     background:linear-gradient(to bottom,rgba(0,0,0,.75),rgba(0,0,0,0))}
+  #lvlName{font-weight:700;color:#c9bda9;letter-spacing:.5px}
+  #counter{margin-inline-start:auto;color:#8d8377;font-size:14px}
+  #pauseBtn{pointer-events:auto;width:42px;height:38px;background:rgba(255,255,255,.05);
+     border:1px solid rgba(200,180,150,.22);color:#b8ab98;border-radius:9px;font-size:13px}
+  #objective{position:absolute;top:52px;right:12px;left:12px;text-align:center;
+     font-size:13px;color:#7e7468;text-shadow:0 0 8px #000}
+  #toast{position:absolute;bottom:120px;right:0;left:0;text-align:center;font-size:17px;
+     color:#e6d7b6;opacity:0;transition:opacity .35s;text-shadow:0 0 14px rgba(0,0,0,.9)}
+  #toast.on{opacity:1}
+  #whisper{position:absolute;top:38%;right:0;left:0;text-align:center;font-size:20px;
+     color:rgba(190,175,150,.5);opacity:0;transition:opacity 1.1s;letter-spacing:2px;
+     text-shadow:0 0 20px rgba(0,0,0,1)}
+  #whisper.on{opacity:1}
+  #actBtn{position:absolute;bottom:26px;left:22px;width:96px;height:96px;border-radius:50%;
+     background:radial-gradient(circle at 50% 40%,rgba(150,120,70,.30),rgba(40,30,20,.35));
+     border:2px solid rgba(214,178,110,.45);color:#e3d2ae;font-size:18px;font-weight:700;
+     font-family:inherit;pointer-events:auto;opacity:.35;transition:opacity .15s,border-color .15s}
+  #actBtn.on{opacity:1;border-color:rgba(230,196,128,.95);
+     box-shadow:0 0 26px rgba(220,170,80,.35)}
+  #hintArrow{position:absolute;width:0;height:0;opacity:0;transition:opacity .5s}
+
+  /* ---------- screens ---------- */
+  .screen{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;
+     justify-content:center;padding:26px;text-align:center;
+     background:radial-gradient(circle at 50% 42%,#141013 0%,#000 78%)}
+  .screen.on{display:flex}
+  .t1{font-size:44px;font-weight:700;color:#ddd0b8;letter-spacing:6px;
+     text-shadow:0 0 30px rgba(190,140,60,.30),0 0 8px rgba(0,0,0,.9)}
+  .t2{font-size:15px;color:#8a7f70;margin-top:6px;letter-spacing:2px}
+  .rule{width:120px;height:1px;background:linear-gradient(to left,transparent,#6b5a44,transparent);
+     margin:18px 0}
+  .body{font-size:17px;line-height:2;color:#b3a897;max-width:420px;white-space:pre-line}
+  .small{font-size:13px;color:#6f6659;line-height:1.9;margin-top:14px;max-width:400px}
+  .btns{display:flex;flex-direction:column;gap:12px;margin-top:26px;width:100%;max-width:300px}
+  button.b{pointer-events:auto;font-family:inherit;font-size:19px;padding:14px 18px;
+     background:rgba(255,255,255,.035);color:#cfc0a6;border:1px solid rgba(190,160,110,.35);
+     border-radius:12px;font-weight:700;letter-spacing:1px}
+  button.b:active{background:rgba(220,180,110,.18);color:#f0e2c4}
+  button.b.ghost{font-size:15px;color:#8d8272;border-color:rgba(140,130,110,.22)}
+  .red{color:#b4574f}
+  .candle{width:10px;height:34px;background:linear-gradient(to bottom,#5c4a35,#2a2119);
+     border-radius:2px;position:relative;margin-bottom:14px}
+  .candle:after{content:"";position:absolute;top:-16px;left:50%;transform:translateX(-50%);
+     width:8px;height:14px;border-radius:50% 50% 45% 45%;
+     background:radial-gradient(circle,#ffd98a 0%,#e08b2a 55%,rgba(224,139,42,0) 75%);
+     animation:fl 1.7s infinite ease-in-out}
+  @keyframes fl{0%,100%{opacity:.85;transform:translateX(-50%) scale(1)}
+     35%{opacity:1;transform:translateX(-50%) scale(1.15,.92)}
+     60%{opacity:.6;transform:translateX(-50%) scale(.9,1.1)}}
+  #storyText{min-height:180px;display:flex;align-items:center;justify-content:center}
+  .screen.drive{background:none;padding:0;justify-content:flex-start}
+  #driveHud{position:absolute;top:8px;right:14px;left:14px;display:flex;justify-content:space-between;
+     font-size:14px;color:#c9bda9;text-shadow:0 0 10px #000}
+  .pedals{position:absolute;bottom:22px;right:16px;left:16px;display:flex;justify-content:space-between}
+  .pedal{pointer-events:auto;width:104px;height:104px;border-radius:50%;font-family:inherit;
+     font-size:19px;font-weight:700;color:#e6d6b4;border:2px solid rgba(214,178,110,.5);
+     background:radial-gradient(circle at 50% 40%,rgba(120,96,60,.35),rgba(24,18,12,.5))}
+  .pedal.gas{border-color:rgba(120,190,140,.55);color:#d6f0dc;
+     background:radial-gradient(circle at 50% 40%,rgba(60,120,80,.35),rgba(12,24,16,.5))}
+  .pedal:active{transform:scale(.96);filter:brightness(1.3)}
+  .screen.cut{background:none;justify-content:flex-end;padding-bottom:30px}
+  .cutTag{font-size:12px;color:#8b8172;letter-spacing:3px;margin-bottom:10px;text-shadow:0 0 10px #000}
+  #cutText{font-size:15px;line-height:1.9;color:#c9bfb0;background:rgba(0,0,0,.42);
+     padding:12px 14px;border-radius:12px;max-width:430px;text-shadow:0 0 10px #000}
+  #testlog{position:absolute;bottom:0;left:0;font-size:9px;color:#0f0;opacity:0;
+     pointer-events:none;white-space:pre;direction:ltr;z-index:-1}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="cv"></canvas>
+
+  <div id="hud" class="hide">
+    <div id="hudTop">
+      <div id="lvlName">—</div>
+      <div id="counter">٠/٠</div>
+      <button id="pauseBtn" aria-label="إيقاف">❚❚</button>
+    </div>
+    <div id="objective"></div>
+    <div id="whisper"></div>
+    <div id="toast"></div>
+    <button id="actBtn">تفاعل</button>
+  </div>
+
+  <div id="s-title" class="screen on">
+    <div class="candle"></div>
+    <div class="t1" style="font-size:36px;letter-spacing:3px">ليلة العزاء</div>
+    <div class="t2">لعبة رعب</div>
+    <div class="rule"></div>
+    <div class="body" style="font-size:15px">إنت لوحدك في بيت العزاء.<br>الحاجات اللي محتاجها جوه.<br>وهو كمان جوه.</div>
+    <div class="btns">
+      <button class="b" id="btnStart">ابدأ</button>
+      <button class="b hide" id="btnContinue">استمر</button>
+      <button class="b ghost" id="btnSound">الصوت: مفتوح</button>
+      <button class="b ghost hide" id="btnReset">امسح التقدم</button>
+    </div>
+    <div class="small" style="font-size:11px;opacity:.65">تلاوة سورة يس: مشاري راشد العفاسي — everyayah.com</div>
+  </div>
+
+  <div id="s-story" class="screen">
+    <div id="storyText" class="body"></div>
+    <div class="btns">
+      <button class="b" id="btnStoryGo">يلا</button>
+      <button class="b ghost hide" id="btnStorySkip">تخطي القصة</button>
+    </div>
+  </div>
+
+  <div id="s-pause" class="screen">
+    <div class="t1" style="font-size:30px;letter-spacing:3px">وقفة</div>
+    <div class="btns">
+      <button class="b" id="btnResume">كمّل</button>
+      <button class="b ghost" id="btnRestart">من أول المرحلة</button>
+      <button class="b ghost" id="btnSound2">الصوت: مفتوح</button>
+      <button class="b ghost" id="btnQual">الجرافيك: عالي</button>
+      <button class="b ghost" id="btnQuit">اطلع من اللعبة</button>
+    </div>
+  </div>
+
+  <div id="s-dead" class="screen">
+    <div class="t1 red" style="font-size:26px;letter-spacing:2px">اللي مش باين لمسك</div>
+    <div class="body" style="font-size:15px;margin-top:12px" id="deadLine">متخفش. حاول تاني.</div>
+    <div class="btns">
+      <button class="b" id="btnRetry">حاول تاني</button>
+      <button class="b ghost" id="btnDeadMenu">القائمة</button>
+    </div>
+  </div>
+
+  <div id="s-clear" class="screen">
+    <div class="t1" style="font-size:30px;letter-spacing:3px" id="clearTitle">خلصت المرحلة</div>
+    <div class="body" style="font-size:15px;margin-top:10px" id="clearLine"></div>
+    <div class="btns">
+      <button class="b" id="btnNext">كمّل</button>
+      <button class="b ghost" id="btnClearMenu">القائمة</button>
+    </div>
+  </div>
+
+  <div id="s-drive" class="screen drive">
+    <div id="driveHud"><span id="dist">الطريق للمقابر</span><span id="spd">٠ كم/س</span></div>
+    <div class="pedals">
+      <button class="pedal gas" id="btnGas">بنزين</button>
+      <button class="pedal" id="btnBrake">فرامل</button>
+    </div>
+  </div>
+
+  <div id="s-cut" class="screen cut">
+    <div class="cutTag">مشهد انتقالي</div>
+    <div id="cutText" class="body"></div>
+    <div class="btns" style="max-width:260px"><button class="b hide" id="btnCutGo">كمّل</button></div>
+  </div>
+
+  <div id="s-end" class="screen">
+    <div class="t1" style="font-size:30px;letter-spacing:2px">ليلة العزاء</div>
+    <div class="rule"></div>
+    <div class="body" id="endText"></div>
+    <div class="btns">
+      <button class="b" id="btnEndAgain">العب تاني</button>
+      <button class="b ghost" id="btnEndMenu">القائمة</button>
+    </div>
+  </div>
+
+  <pre id="testlog"></pre>
+</div>
+<script src="levels.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
