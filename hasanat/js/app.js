@@ -18,7 +18,8 @@
     { k: 'hassan', n: 'أذان مسجد الحسن الثاني — الدار البيضاء', ch: 'adhan_3', file: 'audio/adhan-hassan.mp3', src: 'CC BY-SA 4.0 — ويكيميديا كومنز' },
     { k: 'doha', n: 'أذان من الدوحة — قطر', ch: 'adhan_4', file: 'audio/adhan-doha.mp3', src: 'ملك عام (Public Domain Mark) — أرشيف الإنترنت' },
     { k: 'suraihi', n: 'أذان — الشيخ عبدالمجيد السريحي', ch: 'adhan_5', file: 'audio/adhan-suraihi.mp3', src: 'ملك عام (Public Domain Mark) — أرشيف الإنترنت' },
-    { k: 'fouad', n: 'أذان الفجر — فؤاد', ch: 'adhan_6', file: 'audio/adhan-fouad.mp3', src: 'ملك عام (Public Domain Mark) — أرشيف الإنترنت' }
+    { k: 'fouad', n: 'أذان الفجر — فؤاد', ch: 'adhan_6', file: 'audio/adhan-fouad.mp3', src: 'ملك عام (Public Domain Mark) — أرشيف الإنترنت' },
+    { k: 'jumuah', n: 'أذان الجمعة — عاصم جاويد', ch: 'adhan_7', file: 'audio/adhan-jumuah.mp3', src: 'CC0 (ملكية عامة) — أرشيف الإنترنت' }
   ];
   function soundByKey(k) {
     for (var i = 0; i < ADHAN_SOUNDS.length; i++) {
