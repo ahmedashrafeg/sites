@@ -1,5 +1,5 @@
 /* تخزين كل ملفات التطبيق للعمل بدون إنترنت */
-var CACHE = 'hasanat-v7';
+var CACHE = 'hasanat-v8';
 var FILES = [
   './', './index.html', './css/app.css',
   './js/hijri-data.js', './js/hijri.js', './js/prayer.js', './js/data.js', './js/app.js',
