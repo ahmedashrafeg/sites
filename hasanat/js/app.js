@@ -37,7 +37,8 @@
     use24: false, theme: 'auto', fontScale: 1, hijriCal: 'egypt',
     location: { mode: 'manual', name: 'شبين الكوم — المنوفية', lat: 30.5556, lng: 31.009 },
     notify: { prayer: true, preMinutes: 10, adhkar: true, kahf: true, istighfar: false, adhanSound: true, volume: 80 },
-    adhan: { fajr: 'fakhry', dhuhr: 'fakhry', asr: 'fakhry', maghrib: 'fakhry', isha: 'fakhry' }
+    adhan: { fajr: 'fakhry', dhuhr: 'fakhry', asr: 'fakhry', maghrib: 'fakhry', isha: 'fakhry' },
+    ads: { enabled: false, bannerId: '' }
   };
 
 
@@ -365,6 +366,7 @@
       (A.occasions ? A.occasions.homeCardHtml() : '') +
       '<div class="card"><h2>مواقيت اليوم</h2>' + prayerRowsHtml(new Date()) +
       '<div class="note" style="margin-top:10px">' + A.loc().name + ' — ' + (PT.METHODS[S.settings.method] || {}).name + '</div></div>' +
+      (S.settings.ads && S.settings.ads.enabled ? '<div id="adBanner" class="card" style="text-align:center;font-size:.7rem;color:var(--text-dim)"></div>' : '') +
       '<div class="grid3">' +
       tile('quran', 'book', 'القرآن') + tile('qibla', 'compass', 'القبلة') + tile('adhkar:أذكار الصباح', 'sunrise', 'أذكار الصباح') +
       tile('adhkar:أذكار المساء', 'moon', 'أذكار المساء') +
@@ -1001,6 +1003,14 @@
 
       '<div class="card"><h2>أسماء الله الحسنى</h2><button class="btn ghost block" id="btnNames">عرض ' + H.ar(D.names.length) + ' اسمًا بمعانيها</button></div>' +
 
+      '<div class="card"><h2>الأقسام</h2>' +
+      [['quran','القرآن الكريم','book'],['library','المكتبة الإسلامية','book'],['wird','وردي اليومي','heart'],
+       ['khatma','خطة الختمة','star'],['kids','قسم الأطفال','star'],['sadaqa','الصدقة الجارية','coin'],
+       ['muezzin','اختيار المؤذن','moon']].map(function (x) {
+        return '<div class="list-item" data-more-go="' + x[0] + '"><span class="em">' + A.icon(x[2], 20) + '</span>' +
+          '<span class="lb">' + x[1] + '</span><span class="chev">‹</span></div>';
+      }).join('') + '</div>' +
+
       '<div class="card"><h2>تواصل معنا / الدعم</h2>' +
       '<a class="list-item" href="' + A.CONTACT.facebook + '" target="_blank" rel="noopener" style="text-decoration:none;color:inherit">' +
       '<span class="em">' + A.icon('star', 20) + '</span><span class="lb">فيسبوك — ' + A.CONTACT.facebookName + '</span><span class="chev">↗</span></a>' +
@@ -1034,6 +1044,9 @@
       '<div class="spacer-b"></div><div class="note">التنبيهات تعمل محليًا على الجهاز، ولا يُرسل أي شيء لأي خادم.</div></div>';
 
     $('#scr-more').innerHTML = html;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-more-go]'), function (n) {
+      n.onclick = function () { A.go(n.getAttribute('data-more-go')); };
+    });
 
     Array.prototype.forEach.call(document.querySelectorAll('[data-theme]'), function (n) {
       n.onclick = function () { S.settings.theme = n.getAttribute('data-theme'); A.save(); A.applyTheme(); render(); };
