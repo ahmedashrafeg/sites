@@ -1,0 +1,75 @@
+/* ====== المكتبة الإسلامية + الورد + الختمة ====== */
+.hbody {
+  font-size: .9rem; line-height: 2; white-space: pre-wrap;
+  background: rgba(11,61,46,.04); border-radius: 12px; padding: 12px;
+  margin: 8px 0 10px; max-height: 52vh; overflow: auto;
+}
+html[data-theme="dark"] .hbody { background: rgba(201,162,39,.08); }
+.ibra {
+  background: rgba(201,162,39,.14); border-right: 3px solid var(--gold);
+  border-radius: 10px; padding: 10px 12px; font-size: .82rem; line-height: 1.9; margin-top: 6px;
+}
+
+/* خط زمني للسيرة */
+.timeline { position: relative; padding-right: 18px; }
+.timeline::before {
+  content: ''; position: absolute; right: 6px; top: 8px; bottom: 8px;
+  width: 2px; background: var(--line);
+}
+.tl-item { position: relative; padding: 10px 6px; cursor: pointer; border-bottom: 1px solid var(--line); }
+.tl-item:last-child { border-bottom: 0; }
+.tl-dot {
+  position: absolute; right: -17px; top: 16px; width: 10px; height: 10px;
+  border-radius: 50%; background: var(--gold); border: 2px solid var(--bg-elev);
+}
+.tl-body b { display: block; font-size: .92rem; }
+.tl-body small { color: var(--text-dim); font-size: .72rem; }
+
+/* الورد */
+.wird-row {
+  display: flex; align-items: center; gap: 10px; padding: 12px 4px;
+  border-bottom: 1px solid var(--line); cursor: pointer;
+}
+.wird-row:last-child { border-bottom: 0; }
+.wird-row .wcheck {
+  width: 26px; height: 26px; flex: 0 0 26px; border-radius: 50%;
+  border: 2px solid var(--line); display: flex; align-items: center; justify-content: center;
+  color: #fff; line-height: 0;
+}
+.wird-row.on .wcheck { background: var(--green-600); border-color: var(--green-600); }
+html[data-theme="dark"] .wird-row.on .wcheck { background: var(--gold); border-color: var(--gold); color: #14261f; }
+.wird-row.on .slb b { text-decoration: line-through; opacity: .65; }
+
+/* الختمة */
+.kday {
+  background: linear-gradient(135deg, rgba(201,162,39,.16), transparent);
+  border: 1px solid var(--gold); border-radius: 14px; padding: 12px;
+}
+.kday-t { font-size: .88rem; font-weight: 700; margin-bottom: 10px; }
+.jgrid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 10px 0; }
+.jcell {
+  border: 1px solid var(--line); background: transparent; color: var(--text);
+  border-radius: 10px; padding: 10px 0; font-family: inherit; font-size: .8rem; cursor: pointer;
+}
+.jcell.on { background: var(--green-600); color: #fff; border-color: var(--green-600); }
+html[data-theme="dark"] .jcell.on { background: var(--gold); color: #14261f; border-color: var(--gold); }
+
+/* ====== قسم الأطفال ====== */
+.kgrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.kcard {
+  background: var(--bg-elev); border: 1px solid var(--line); border-radius: 16px;
+  padding: 16px 12px; text-align: center; cursor: pointer; box-shadow: var(--shadow);
+}
+.kcard:active { transform: scale(.98); }
+.kemoji { line-height: 1; color: var(--green-700); display:flex; align-items:center; justify-content:center; }
+html[data-theme="dark"] .kemoji { color: var(--gold-soft); }
+.kname { font-size: .84rem; font-weight: 700; margin-top: 6px; }
+.qopt {
+  display: block; width: 100%; text-align: right; font-family: inherit; font-size: .92rem;
+  background: var(--bg); color: var(--text); border: 1px solid var(--line);
+  border-radius: 14px; padding: 13px 14px; margin-bottom: 8px; cursor: pointer;
+}
+.qopt.right { background: rgba(23,105,79,.16); border-color: var(--green-600); }
+.qopt.wrong { background: rgba(180,40,40,.14); border-color: #b42828; }
+.ibra.bad { background: rgba(180,40,40,.12); border-color: #b42828; }
+.klist { margin: 6px 18px 0 0; padding: 0; font-size: .86rem; line-height: 2; }

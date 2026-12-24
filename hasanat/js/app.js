@@ -13,19 +13,27 @@
   ];
   var MAIN5 = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
   var ADHAN_SOUNDS = [
-    { k: 'fakhry', n: 'أذان ١ — صوت هادئ', ch: 'adhan_1', file: 'audio/adhan-fakhry.mp3', src: 'ترخيص: ملك عام (Public Domain) — ويكيميديا كومنز' },
-    { k: 'aaqib', n: 'أذان ٢ — صوت مرتّل', ch: 'adhan_2', file: 'audio/adhan-aaqib.mp3', src: 'ترخيص: CC0 — ويكيميديا كومنز' },
-    { k: 'hassan', n: 'أذان ٣ — صوت المسجد الكبير', ch: 'adhan_3', file: 'audio/adhan-hassan.mp3', src: 'ترخيص: CC BY-SA 4.0 — ويكيميديا كومنز' }
+    { k: 'fakhry', n: 'أذان حلب — صباح فخري', ch: 'adhan_1', file: 'audio/adhan-fakhry.mp3', src: 'ملك عام (Public Domain) — ويكيميديا كومنز' },
+    { k: 'aaqib', n: 'أذان مرتّل — عاقب عزيز', ch: 'adhan_2', file: 'audio/adhan-aaqib.mp3', src: 'CC0 — ويكيميديا كومنز' },
+    { k: 'hassan', n: 'أذان مسجد الحسن الثاني — الدار البيضاء', ch: 'adhan_3', file: 'audio/adhan-hassan.mp3', src: 'CC BY-SA 4.0 — ويكيميديا كومنز' },
+    { k: 'doha', n: 'أذان من الدوحة — قطر', ch: 'adhan_4', file: 'audio/adhan-doha.mp3', src: 'ملك عام (Public Domain Mark) — أرشيف الإنترنت' },
+    { k: 'suraihi', n: 'أذان — الشيخ عبدالمجيد السريحي', ch: 'adhan_5', file: 'audio/adhan-suraihi.mp3', src: 'ملك عام (Public Domain Mark) — أرشيف الإنترنت' },
+    { k: 'fouad', n: 'أذان الفجر — فؤاد', ch: 'adhan_6', file: 'audio/adhan-fouad.mp3', src: 'ملك عام (Public Domain Mark) — أرشيف الإنترنت' }
   ];
   function soundByKey(k) {
-    for (var i = 0; i < ADHAN_SOUNDS.length; i++) if (ADHAN_SOUNDS[i].k === k) return ADHAN_SOUNDS[i];
+    for (var i = 0; i < ADHAN_SOUNDS.length; i++) {
+      if (ADHAN_SOUNDS[i].k === k && !ADHAN_SOUNDS[i].pending) return ADHAN_SOUNDS[i];
+    }
     return ADHAN_SOUNDS[0];
+  }
+  function availableSounds() {
+    return ADHAN_SOUNDS.filter(function (s) { return !s.pending; });
   }
 
   var DEFAULTS = {
     method: 'egypt', asr: 'shafi',
     adjust: { fajr: 0, sunrise: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 },
-    use24: false, theme: 'auto', fontScale: 1,
+    use24: false, theme: 'auto', fontScale: 1, hijriCal: 'egypt',
     location: { mode: 'manual', name: 'شبين الكوم — المنوفية', lat: 30.5556, lng: 31.009 },
     notify: { prayer: true, preMinutes: 10, adhkar: true, kahf: true, istighfar: false, adhanSound: true, volume: 80 },
     adhan: { fajr: 'fakhry', dhuhr: 'fakhry', asr: 'fakhry', maghrib: 'fakhry', isha: 'fakhry' }
@@ -52,7 +60,14 @@
     book: '<path d="M4 5.5h6a3 3 0 0 1 2 .8 3 3 0 0 1 2-.8h6v13h-6a3 3 0 0 0-2 .9 3 3 0 0 0-2-.9H4Z"/><path d="M12 6.3v13"/>',
     coin: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5v9"/>',
     heart: '<path d="M12 20s-7-4.3-7-9a3.8 3.8 0 0 1 7-2 3.8 3.8 0 0 1 7 2c0 4.7-7 9-7 9Z"/>',
-    plane: '<path d="M10 20l1.8-5.2L5 11l1.5-1.5 6 1.8L16.5 6l1.8 1.8-2.6 4.6 1.8 6-1.5 1.5-3.4-5.2L10 20Z"/>'
+    plane: '<path d="M10 20l1.8-5.2L5 11l1.5-1.5 6 1.8L16.5 6l1.8 1.8-2.6 4.6 1.8 6-1.5 1.5-3.4-5.2L10 20Z"/>',
+    play: '<path d="M8 5.5 18 12 8 18.5Z"/>',
+    pause: '<path d="M9 5.5v13M15 5.5v13"/>',
+    download: '<path d="M12 4v10.5"/><path d="M8 11l4 4 4-4"/><path d="M5 19.5h14"/>',
+    check: '<path d="M5 12.5 10 17.5 19 6.5"/>',
+    mic: '<rect x="9" y="3.5" width="6" height="10" rx="3"/><path d="M6 11.5a6 6 0 0 0 12 0"/><path d="M12 17.5v3"/>',
+    type: '<path d="M4.5 6.5h15M12 6.5v13M8.5 19.5h7"/>',
+    back: '<path d="M15 5 8 12l7 7"/>'
   };
   function icon(name, size) {
     var p = ICON_PATHS[name] || ICON_PATHS.star;
@@ -154,7 +169,19 @@
     for (var i = 0; i < PRAYERS.length; i++) if (PRAYERS[i].k === k) return icon(PRAYERS[i].e, 20);
     return icon('mosque', 20);
   }
-  function hijriOf(d) { return H.fromDate(d || new Date()); }
+  /* تقويم أم القرى الحسابي = نفس تواريخ الإعلان المصري للسنوات ١٤٤٨–١٤٤٩ (اتأكدنا منها)، فمفيش إزاحة */
+  function hijriOffset() { return 0; }
+  function hijriOf(d) {
+    var base = d ? new Date(d.getTime()) : new Date();
+    if (hijriOffset()) base = new Date(base.getTime() - hijriOffset() * 86400000);
+    return H.fromDate(base);
+  }
+  /* تاريخ ميلادي (بداية يوم) لمناسبة هجرية، بحسب التقويم المختار */
+  function occDate(y, m, d) {
+    var dt = H.toDate(y, m, d);
+    if (!dt) return null;
+    return hijriOffset() ? new Date(dt.getTime() + hijriOffset() * 86400000) : dt;
+  }
 
   /* ---------- الإشعارات (أصلية) ---------- */
   var Notif = {
@@ -173,6 +200,19 @@
       if (!S.settings.notify.adhanSound) return 'adhan_off';
       return soundByKey(S.settings.adhan[key]).ch;
     },
+    ensureChannels: async function (p) {
+      if (!p || !p.createChannel) return;
+      var list = ADHAN_SOUNDS.map(function (s, i) {
+        return { id: s.ch, name: s.n, description: 'صوت الأذان — ' + s.n,
+                 importance: 4, visibility: 1, sound: 'adhan_' + (i + 1) + '.mp3', vibration: true, lights: true };
+      });
+      list.push({ id: 'adhkar', name: 'الأذكار والتنبيهات', description: 'تنبيهات الأذكار وسورة الكهف', importance: 3, visibility: 1, sound: 'short_alert.mp3', vibration: true });
+      list.push({ id: 'pre_alert', name: 'تنبيه قبل الصلاة', description: 'تنبيه قبل الأذان بعشر دقايق', importance: 3, visibility: 1, sound: 'short_alert.mp3', vibration: true });
+      list.push({ id: 'adhan_off', name: 'تنبيهات صامتة', description: 'تنبيه صامت بدون صوت أذان', importance: 3, visibility: 1, sound: null, vibration: true });
+      for (var i = 0; i < list.length; i++) {
+        try { await p.createChannel(list[i]); } catch (e) { }
+      }
+    },
     clearOurs: async function (p) {
       var pending = await p.getPending();
       var ids = (pending.notifications || []).filter(function (n) { return n.id >= 100000 && n.id < 400000; })
@@ -185,6 +225,7 @@
       if (!p) return { ok: false, reason: 'web' };
       var perm = await this.permission(true);
       if (perm !== 'granted') return { ok: false, reason: 'perm', perm: perm };
+      await this.ensureChannels(p);
       await this.clearOurs(p);
       var list = [];
       var now = Date.now();
@@ -271,10 +312,10 @@
 
   window.APP = {
     $: $, D: D, H: H, PT: PT, S: S, save: save, merge: merge, clone: clone,
-    PRAYERS: PRAYERS, MAIN5: MAIN5, ADHAN_SOUNDS: ADHAN_SOUNDS, DEFAULTS: DEFAULTS, soundByKey: soundByKey,
+    PRAYERS: PRAYERS, MAIN5: MAIN5, ADHAN_SOUNDS: ADHAN_SOUNDS, DEFAULTS: DEFAULTS, soundByKey: soundByKey, availableSounds: availableSounds,
     isNative: isNative, Cap: Cap, Notif: Notif, CONTACT: CONTACT, toast: toast, ar: ar, fmtT: fmtT,
     applyTheme: applyTheme, applyFont: applyFont, timesFor: timesFor, timeOf: timeOf,
-    nextPrayer: nextPrayer, nameOf: nameOf, emojiOf: emojiOf, hijriOf: hijriOf, icon: icon,
+    nextPrayer: nextPrayer, nameOf: nameOf, emojiOf: emojiOf, hijriOf: hijriOf, occDate: occDate, hijriOffset: hijriOffset, icon: icon,
     todayKey: todayKey, currentLocation: currentLocation, loc: loc
   };
 })();
@@ -320,12 +361,15 @@
     var np = A.nextPrayer(new Date());
     var native = A.Notif.available();
     el.innerHTML = heroHtml() +
+      (A.occasions ? A.occasions.homeCardHtml() : '') +
       '<div class="card"><h2>مواقيت اليوم</h2>' + prayerRowsHtml(new Date()) +
       '<div class="note" style="margin-top:10px">' + A.loc().name + ' — ' + (PT.METHODS[S.settings.method] || {}).name + '</div></div>' +
       '<div class="grid3">' +
-      tile('qibla', 'compass', 'القبلة') + tile('adhkar:أذكار الصباح', 'sunrise', 'أذكار الصباح') +
+      tile('quran', 'book', 'القرآن') + tile('qibla', 'compass', 'القبلة') + tile('adhkar:أذكار الصباح', 'sunrise', 'أذكار الصباح') +
       tile('adhkar:أذكار المساء', 'moon', 'أذكار المساء') +
       tile('tasbih', 'beads', 'السبحة') + tile('calendar', 'calendar', 'التقويم') + tile('names', 'star', 'أسماء الله') +
+      tile('library', 'book', 'المكتبة') + tile('wird', 'heart', 'وردي') + tile('khatma', 'star', 'الختمة') +
+      tile('kids', 'star', 'الأطفال') + tile('sadaqa', 'coin', 'الصدقة') +
       '</div>' +
       '<div class="card" style="margin-top:12px"><h2>التنبيهات</h2>' +
       '<div class="note">' + (native ? 'التنبيهات تعمل على أندرويد حتى لو التطبيق مقفول. فعّلها من الإعدادات واختبرها.' : 'التنبيهات الأصلية تعمل داخل نسخة الأندرويد المثبّتة.') + '</div>' +
@@ -364,7 +408,10 @@
   var TITLES = {
     home: ['حسناتي', 'رفيق المسلم'], prayer: ['الصلاة', 'مواقيت وقبلة'], adhkar: ['الأذكار', 'الصباح والمساء واليوم'],
     duas: ['الأدعية', 'من القرآن والسنة'], tasbih: ['السبحة', 'عدّ التسبيح'], calendar: ['التقويم', 'هجري وميلادي'],
-    more: ['المزيد', 'إعدادات ومصادر'], muezzin: ['المؤذن', 'صوت الأذان']
+    more: ['المزيد', 'إعدادات ومصادر'], muezzin: ['المؤذن', 'صوت الأذان'],
+    quran: ['القرآن الكريم', 'مصحف وتلاوات وتفسير'], surah: ['القرآن الكريم', 'قراءة'],
+    library: ['المكتبة الإسلامية', 'أحاديث وقصص وسيرة'], wird: ['وردي اليومي', 'قرآن وأذكار وذكر'], khatma: ['خطة الختمة', 'تقسيم الأجزاء'],
+    kids: ['قسم الأطفال', 'حكايات ومسابقات وتعلّم'], sadaqa: ['الصدقة الجارية', 'عمل يستمر أجره']
   };
   A.setTitle = function (screen) {
     var t = TITLES[screen] || TITLES.home;
@@ -837,7 +884,7 @@
     var th = H.fromDate(today);
     if (!cur) cur = { y: th.y, m: th.m };
     var len = H.monthLength(cur.y, cur.m);
-    var first = H.toDate(cur.y, cur.m, 1);
+    var first = A.occDate(cur.y, cur.m, 1);
     var startWd = first.getDay();
     var evs = eventsOfMonth(cur.y, cur.m);
     var evDays = {};
@@ -847,7 +894,7 @@
     ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'].forEach(function (w) { grid += '<div class="wd">' + w + '</div>'; });
     for (var i = 0; i < startWd; i++) grid += '<div class="cal-cell empty"></div>';
     for (var d = 1; d <= len; d++) {
-      var g = H.toDate(cur.y, cur.m, d);
+      var g = A.occDate(cur.y, cur.m, d);
       var isToday = th.y === cur.y && th.m === cur.m && th.d === d;
       var cls = 'cal-cell' + (isToday ? ' today' : '') + (evDays[d] ? ' event' : '');
       grid += '<div class="' + cls + '">' + H.ar(d) + '<span class="g">' + (g ? H.ar(g.getDate()) : '') + '</span></div>';
@@ -859,7 +906,7 @@
     (D.events || []).forEach(function (e) {
       var dt = null;
       for (var yy = th.y; yy <= th.y + 2 && !dt; yy++) {
-        var cand = H.toDate(yy, e.m, e.d);
+        var cand = A.occDate(yy, e.m, e.d);
         if (cand && cand >= base0) dt = cand;
       }
       if (!dt) return;
@@ -880,7 +927,7 @@
       grid +
       (evs.length ? '<div class="spacer-b"></div>' + evs.map(function (e) { return '<div class="note">• ' + H.ar(e.d) + ' ' + H.MONTHS[e.m - 1] + ': ' + e.name + ' — ' + e.note + '</div>'; }).join('') : '') +
       '</div>' +
-      '<div class="card"><h2>المناسبات القادمة</h2>' + (upcoming || '<div class="note">لا توجد مناسبات قريبة</div>') + '</div>' +
+      (A.occasions ? A.occasions.sectionHtml() : '') +
       '<div class="card"><h2>الأيام المستحبة للصيام</h2>' + fast + '</div>';
 
     $('#calPrev').onclick = function () { cur.m--; if (cur.m < 1) { cur.m = 12; cur.y--; } render(); };
@@ -963,7 +1010,7 @@
           '<span class="lb">رقم واتساب للتواصل<small class="hint" style="display:block;font-size:.7rem;color:var(--text-dim)">هيُضاف قريبًا</small></span></div>') +
       '<div class="note" style="margin-top:8px">لأي اقتراح أو مشكلة في التطبيق، راسلنا على فيسبوك.</div></div>' +
 
-      '<div class="card"><h2>عن التطبيق</h2><div class="note">حسناتي – رفيق المسلم · الإصدار ١.٠.٠<br>' +
+      '<div class="card"><h2>عن التطبيق</h2><div class="note">حسناتي – رفيق المسلم · الإصدار ٢.٢.٠<br>' +
       'تطبيق مجاني بالكامل، بدون إعلانات وبدون اشتراكات، صدقة جارية.</div><div class="spacer-b"></div>' +
       '<div class="note">للتواصل والدعم: <a href="' + A.CONTACT.facebook + '" target="_blank" rel="noopener">فيسبوك — ' + A.CONTACT.facebookName + '</a></div>' +
       '<div class="note"><b>المصادر:</b><br>' +
@@ -971,9 +1018,18 @@
       '• أسماء الله الحسنى وشروحها: نفس المصدر (CC0).<br>' +
       '• القرآن الكريم (عند إضافته): نص تنزيل القياسي.<br>' +
       '• التسجيلات الصوتية للأذان: ويكيميديا كومنز — ملفات ملك عام (Public domain) و CC0.<br>' +
-      '• التقويم الهجري: تقويم أم القرى.<br>' +
+      '• التقويم الهجري: بيانات أم القرى الحسابية، ومطابَقة لتواريخ الإعلان المصري الرسمي للسنوات ١٤٤٨–١٤٤٩هـ (المصدر تحت).<br>' +
+      '• تواريخ المناسبات للعام ١٤٤٨هـ مطابقة لإعلان المعهد القومي للبحوث الفلكية والجيوفيزيقية (غرة رمضان الاثنين ٨ فبراير ٢٠٢٧، عيد الفطر الثلاثاء ٩ مارس ٢٠٢٧، عرفة السبت ١٥ مايو ٢٠٢٧، عيد الأضحى الأحد ١٦ مايو ٢٠٢٧)، ولعام ١٤٤٩هـ (المحرم الأحد ٦ يونيو ٢٠٢٧، عاشوراء الثلاثاء ١٥ يونيو ٢٠٢٧).<br>' +
+      'ملاحظة: دار الإفتاء المصرية بتعلن الشهور بالرؤية الشرعية، وممكن يحصل فرق يوم في بعض الشهور عن الحساب الفلكي.<br>' +
       '• حساب المواقيت: معادلات فلكية محلية (بدون إنترنت) — الهيئة المصرية العامة للمساحة افتراضيًا.<br>' +
-      '• الخطوط: Amiri و Cairo بترخيص OFL.</div>' +
+      '• القرآن الكريم: النص العثماني (تنزيل) والتفسير الميسر من مشروع tafsir_api المفتوح.<br>' +
+      '• الأحاديث: قاعدة hadith-api المفتوحة (البخاري، مسلم، الترمذي، ابن ماجه) بأرقامها.<br>' +
+      '• التلاوات: صوتيات quranicaudio.com للقراء المذكورين.<br>' +
+      '• الخطوط: Amiri Quran و Cairo و Amiri بترخيص OFL.</div>' +
+      '<div class="spacer-b"></div>' +
+      '<a class="list-item" href="privacy.html" style="text-decoration:none;color:inherit"><span class="em">' + A.icon('book', 18) + '</span>' +
+      '<span class="lb">سياسة الخصوصية</span><span class="chev">↗</span></a>' +
+      '<div class="note">التطبيق مجاني وبدون إعلانات حاليًا. لو اتحطت إعلانات بعدين هتكون في مكان واضح ومن غير ما تزعج القراءة.</div>' +
       '<div class="spacer-b"></div><div class="note">التنبيهات تعمل محليًا على الجهاز، ولا يُرسل أي شيء لأي خادم.</div></div>';
 
     $('#scr-more').innerHTML = html;
@@ -1104,6 +1160,7 @@
   function playSound(key) {
     stopAudio();
     var s = A.soundByKey(key);
+    if (!s || !s.file) { A.toast('الملف الصوتي ده لسه مش مرفق'); return; }
     audio = new Audio(s.file);
     audio.volume = Math.max(0, Math.min(1, (Number(S.settings.notify.volume) || 0) / 100));
     audio.play().catch(function () { A.toast('مش قادر يشغّل الصوت — دوس تاني'); });
@@ -1121,9 +1178,17 @@
     var cur = st.adhan.fajr || 'fakhry';
     var html = '<div class="card"><h2>اختر المؤذن (صوت الأذان)</h2>' +
       '<div class="note">ده الصوت اللي هيدن بيه في معاد كل صلاة، وبيشتغل والتطبيق مقفول كمان (إشعار أندرويد بصوت الأذان).</div>' +
+      '<div class="note" style="margin-top:6px">كل الأصوات دي مسجّلة بترخيص حر (ملك عام أو CC)، عشان كده مسموح تنزل جوه التطبيق. أصوات تانية مشهورة (إسلام صبحي، ناصر القطامي، تسجيلات الحرمين) محفوظة الحقوق ومش ممكن نضيفها من غير ترخيص مكتوب.</div>' +
       '<div class="spacer-b"></div>';
     A.ADHAN_SOUNDS.forEach(function (s) {
       var on = s.k === cur;
+      if (s.pending) {
+        html += '<div class="list-item" style="opacity:.72;border-style:dashed">' +
+          '<span class="em">' + A.icon('moon', 20) + '</span>' +
+          '<span class="lb">' + s.n + '<small class="hint" style="display:block;font-size:.68rem;color:var(--text-dim)">' + s.src + '</small></span>' +
+          '<span class="tag">قريبًا</span></div>';
+        return;
+      }
       html += '<div class="list-item" data-snd-pick="' + s.k + '" style="' + (on ? 'border-color:var(--gold);background:rgba(201,162,39,.1)' : '') + '">' +
         '<span class="em">' + A.icon(on ? 'star' : 'moon', 20) + '</span>' +
         '<span class="lb">' + s.n + '<small class="hint" style="display:block;font-size:.68rem;color:var(--text-dim)">' + s.src + '</small></span>' +
@@ -1144,7 +1209,7 @@
     A.MAIN5.forEach(function (k) {
       html += '<div class="switch-row"><span class="lb">' + A.nameOf(k) + '</span>' +
         '<select data-snd="' + k + '" style="width:200px">' +
-        A.ADHAN_SOUNDS.map(function (s) {
+        A.availableSounds().map(function (s) {
           return '<option value="' + s.k + '"' + ((S.settings.adhan[k] || 'fakhry') === s.k ? ' selected' : '') + '>' + s.n + '</option>';
         }).join('') + '</select></div>';
     });
@@ -1208,4 +1273,83 @@
     }
   }
   setInterval(function () { if (!document.hidden) checkPrayerNow(); }, 20000);
+})();
+
+/* ================= عدّادات المناسبات ================= */
+(function () {
+  'use strict';
+  var A = window.APP, $ = A.$, S = A.S, H = A.H;
+  var G_MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  var OCCASIONS = [
+    { id: 'ramadan', m: 9, d: 1, name: 'رمضان', full: 'شهر رمضان المبارك', icon: 'moon' },
+    { id: 'fitr', m: 10, d: 1, name: 'عيد الفطر', full: 'عيد الفطر المبارك', icon: 'star' },
+    { id: 'arafah', m: 12, d: 9, name: 'يوم عرفة', full: 'يوم عرفة', icon: 'sunrise' },
+    { id: 'adha', m: 12, d: 10, name: 'عيد الأضحى', full: 'عيد الأضحى المبارك', icon: 'star' },
+    { id: 'ashura', m: 1, d: 10, name: 'عاشوراء', full: 'يوم عاشوراء', icon: 'moon' },
+    { id: 'mawlid', m: 3, d: 12, name: 'المولد النبوي', full: 'المولد النبوي الشريف', icon: 'star' },
+    { id: 'newyear', m: 1, d: 1, name: 'رأس السنة الهجرية', full: 'رأس السنة الهجرية', icon: 'calendar' }
+  ];
+
+  function startOfDay(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+
+  /* أقرب موعد قادم لمناسبة: بيحسب عبر السنوات الهجرية لحد ما يلاقي تاريخ >= النهارده */
+  function nextFor(occ, from) {
+    var today = startOfDay(from || new Date());
+    var hy = A.hijriOf(today).y;
+    for (var y = hy - 1; y <= hy + 3; y++) {
+      var dt = A.occDate(y, occ.m, occ.d);
+      if (!dt) continue;
+      var dd = Math.round((startOfDay(dt) - today) / 86400000);
+      if (dd >= 0) return { occ: occ, date: dt, hijriYear: y, days: dd };
+    }
+    return null;
+  }
+
+  function allNext(from) {
+    return OCCASIONS.map(function (o) { return nextFor(o, from); })
+      .filter(Boolean)
+      .sort(function (a, b) { return a.days - b.days; });
+  }
+
+  function gregLabel(dt) {
+    return H.ar(dt.getDate()) + ' ' + G_MONTHS[dt.getMonth()] + ' ' + H.ar(dt.getFullYear());
+  }
+  function hijriLabel(item) {
+    var h = H.fromDate(new Date(item.date.getTime() - (A.hijriOffset() ? 86400000 : 0)));
+    return H.ar(item.occ.d) + ' ' + H.MONTHS[item.occ.m - 1] + ' ' + H.ar(item.hijriYear) + 'هـ';
+  }
+
+  /* كارت الرئيسية */
+  function homeCardHtml() {
+    var list = allNext(new Date());
+    if (!list.length) return '';
+    var n = list[0];
+    var when = n.days === 0 ? 'النهارده' : (n.days === 1 ? 'باقي يوم واحد' : 'باقي ' + H.ar(n.days) + ' يوم');
+    return '<div class="card countdown-card" id="occCard" data-occ="' + n.occ.id + '">' +
+      '<div class="cd-row">' +
+      '<div class="cd-num">' + (n.days === 0 ? '🎉' : H.ar(n.days)) + '</div>' +
+      '<div class="cd-body">' +
+      '<div class="cd-label">' + when + ' على ' + n.occ.name + '</div>' +
+      '<div class="cd-dates">' + hijriLabel(n) + ' — ' + gregLabel(n.date) + '</div>' +
+      '</div>' +
+      '<span class="em">' + A.icon(n.occ.icon, 26) + '</span>' +
+      '</div></div>';
+  }
+
+  /* قسم المناسبات في شاشة التقويم */
+  function sectionHtml() {
+    var list = allNext(new Date());
+    var html = '<div class="card"><h2>عدّاد المناسبات</h2>' +
+      '<div class="note">العدّاد بيتحسب محليًا من غير إنترنت، وبيتنقل للمناسبة اللي بعدها لوحده.</div><div class="spacer-b"></div>';
+    list.forEach(function (n, i) {
+      html += '<div class="occ-row' + (i === 0 ? ' next' : '') + '">' +
+        '<span class="em">' + A.icon(n.occ.icon, 20) + '</span>' +
+        '<span class="lb">' + n.occ.full + '<small class="hint">' + hijriLabel(n) + ' — ' + gregLabel(n.date) + '</small></span>' +
+        '<span class="days">' + (n.days === 0 ? 'النهارده' : H.ar(n.days) + ' يوم') + '</span></div>';
+    });
+    html += '</div>';
+    return html;
+  }
+
+  A.occasions = { list: OCCASIONS, nextFor: nextFor, allNext: allNext, homeCardHtml: homeCardHtml, sectionHtml: sectionHtml, gregLabel: gregLabel, hijriLabel: hijriLabel };
 })();
