@@ -34,6 +34,14 @@ html,body{margin:0;padding:0;max-width:100%;overflow-x:hidden}
 .grp{font-size:12px;font-weight:800;color:var(--dim2);margin:10px 0 2px}
 .aotd{display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:18px;padding:12px;background:linear-gradient(135deg,rgba(109,94,252,.18),rgba(236,72,153,.12));text-decoration:none;color:inherit;margin-bottom:6px}
 .aotd .go{font-size:26px;color:var(--dim2)}
+.cmpbar{position:fixed;left:8px;right:8px;bottom:10px;z-index:40;display:flex;gap:8px;align-items:center;justify-content:space-between;background:#1a1a28;border:1px solid var(--line);border-radius:16px;padding:8px 10px;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.cmpbar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cmptbl{border-collapse:collapse;width:100%;font-size:12.5px}
+.cmptbl th,.cmptbl td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:right;vertical-align:top}
+.adcard{display:block;position:relative;border:1px dashed var(--line);border-radius:16px;padding:12px;margin:14px 0;text-decoration:none;color:inherit;background:rgba(255,255,255,.02)}
+.adcard b{display:block;font-size:14px;margin-top:4px}
+.adcard span{font-size:12px;color:var(--dim2)}
+.adlbl{position:absolute;top:8px;left:8px;font-size:10px;color:var(--dim2);border:1px solid var(--line);border-radius:6px;padding:1px 5px}
 body{background:radial-gradient(1100px 600px at 80% -10%,#1e2b52 0%,transparent 60%),var(--bg);
   color:var(--txt);font-family:'Cairo',system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;
   font-size:15px;line-height:1.7;min-height:100vh;padding-bottom:30px}
@@ -666,7 +674,7 @@ function renderHome(){
   } else {
     var cardHTML = function(a){
       return '<a class="card" href="#/app/'+esc(a.id)+'">'+
-        '<div class="row">'+iconHTML(a)+'<div class="nm">'+esc(a.name)+'</div></div>'+
+        '<div class="row">'+iconHTML(a)+'<div class="nm">'+esc(a.name)+(a.verified?' <span style="color:#4ade80;font-size:12px" title="موثّق">✓</span>':'')+(a.beta?' <span style="font-size:11px;color:#fbbf24">🧪</span>':'')+'</div></div>'+
         '<div class="ds">'+esc(a.tagline||'')+'</div>'+
         '<div><span class="tag">'+esc((PLATFORMS.filter(function(p){return p.id===(a.platform||'android');})[0]||{icon:'🤖'}).icon+' '+(CATNAME[a.category]||''))+'</span> <span class="tag">'+fmtSize(a.sizeBytes)+'</span>'+(a.version?' <span class="tag">v'+esc(a.version)+'</span>':'')+(Number(a.downloads||0)>0?' <span class="tag">⬇ '+Number(a.downloads||0)+'</span>':'')+'</div>'+
       '</a>';
@@ -705,12 +713,23 @@ function renderHome(){
       if (games.length) html += sect('🎮 ألعاب', games.slice(0,4), '');
       html += sect('🆓 مجانية بالكامل', byRate.slice(0,4), 'كل التطبيقات في المتجر مجانية — مفيش مشتريات');
     }
+    if (browse){
+      loadAds(function(ads){
+        if (!ads.length) return;
+        var ad = ads[Math.floor(Date.now()/86400000) % ads.length];
+        var host = document.getElementById('adSlot');
+        if (!host) return;
+        host.innerHTML = '<a class="adcard" href="'+esc(ad.link||'#')+'" target="_blank" rel="noopener sponsored">'+
+          '<span class="adlbl">إعلان</span><b>'+esc(ad.title||'')+'</b><span>'+esc(ad.text||'')+'</span></a>';
+      });
+    }
     var feat = list.filter(function(a){ return a.featured; });
     var rest = list.filter(function(a){ return !a.featured; });
     if (feat.length && !q && state.cat === 'all'){
       html += '<div class="sect"><h3>⭐ مميزة</h3><div class="line"></div></div><div class="grid">'+feat.map(cardHTML).join('')+'</div>';
     }
     var mainList = (q || state.cat !== 'all') ? list : rest;
+    html += '<div id="adSlot"></div>';
     html += '<div class="sect"><h3>'+ (q ? 'نتيجة البحث' : (state.cat==='all' ? 'كل التطبيقات' : CATNAME[state.cat])) +'</h3><div class="line"></div></div><div class="grid">'+
       (mainList.length ? mainList.map(cardHTML).join('') : '<div class="hint" style="padding:8px 0">مفيش تطبيقات تانية لسه.</div>')+'</div>'+
       (pages.done ? '' : '<div style="text-align:center;margin:6px 0 14px"><button class="btn ghost small" id="moreBtn">تحميل المزيد</button></div>');
@@ -754,8 +773,11 @@ function renderApp(id){
   var mine = session();
   v.innerHTML = '<div style="padding:12px 0"><a class="btn ghost small" href="#/">→ رجوع للمتجر</a></div>'+
     '<div class="panel" style="display:flex;gap:14px;align-items:center">'+
-      iconHTML(app)+'<div style="flex:1;min-width:0"><h4 style="margin:0;font-size:20px">'+esc(app.name)+'</h4><div style="color:var(--dim2);font-size:12.5px">'+esc(app.tagline||'')+'</div></div>'+
+      iconHTML(app)+'<div style="flex:1;min-width:0"><h4 style="margin:0;font-size:20px">'+esc(app.name)+'</h4><div style="color:var(--dim2);font-size:12.5px">'+esc(app.tagline||'')+'</div>'+
+      '<div style="font-size:11.5px;color:var(--dim2);margin-top:2px">'+(app.verified?'<span style="color:#4ade80">✓ مطوّر موثّق</span> • ':'')+(app.beta?'<span style="color:#fbbf24">🧪 إصدار تجريبي</span>':'')+'</div></div>'+
       '<button class="iconbtn" id="favBtn" style="font-size:18px">♡</button>'+
+      '<button class="iconbtn" id="cmpBtn" style="font-size:16px" title="أضف للمقارنة">⚖️</button>'+
+      '<button class="iconbtn" id="shrBtn" style="font-size:16px" title="شارك">🔗</button>'+
     '</div>'+
     (function(){ var p=app.platform||'android';
       if (p==='ios'){ var u=app.appStoreUrl||app.testflightUrl||''; return '<a class="btn primary" id="dlBtn" href="'+esc(u||'#')+'" target="_blank" rel="noopener">🍎 '+(app.appStoreUrl?'افتح في App Store':'افتح TestFlight')+'</a>'; }
@@ -831,6 +853,25 @@ function renderApp(id){
     });
   }
 
+  var cmpBtn = document.getElementById('cmpBtn');
+  if (cmpBtn){
+    var inCmp = getCompare().indexOf(app.id) >= 0;
+    cmpBtn.style.color = inCmp ? '#8ab4ff' : '';
+    cmpBtn.onclick = function(){
+      var added = toggleCompare(app.id);
+      cmpBtn.style.color = added ? '#8ab4ff' : '';
+      toast(added ? 'اتضاف للمقارنة — افتح صفحة المقارنة من تحت' : 'اتشال من المقارنة');
+      drawCompareBar();
+    };
+  }
+  var shrBtn = document.getElementById('shrBtn');
+  if (shrBtn) shrBtn.onclick = function(){
+    var url = location.origin + location.pathname + '#/app/' + encodeURIComponent(app.id);
+    if (navigator.share){ navigator.share({title:app.name, text:app.tagline||'', url:url}).catch(function(){}); return; }
+    try{ navigator.clipboard.writeText(url); toast('اتنسخ لينك التطبيق'); }catch(e){ toast(url); }
+  };
+  drawCompareBar();
+
   listReviews(app.id, function(list){
     var box = document.getElementById('revs'); if (!box) return;
     if (!list.length){ box.innerHTML = '<div class="hint">مفيش تقييمات لسه — كن أول واحد يقيّم.</div>'; return; }
@@ -903,6 +944,59 @@ function renderMine(){
         ' <span style="color:var(--dim2);font-size:11px">'+esc(when)+'</span></div>';
     }).join('');
   });
+}
+
+/* ---------- الإعلانات + النسخ الاحتياطي ---------- */
+var ADS_CACHE = null;
+function loadAds(cb){
+  if (ADS_CACHE){ cb(ADS_CACHE); return; }
+  xhr('GET', FS + '/meta/ads?key=' + FB.apiKey, null, null, function(st, d){
+    var items = [];
+    if (st === 200 && d && d.fields && d.fields.items){ try{ items = fsParse({v:d.fields.items}).v || []; }catch(e){ items = []; } }
+    ADS_CACHE = items.filter(function(x){ return x && x.active; });
+    cb(ADS_CACHE);
+  });
+}
+function backupJSON(){
+  var s = session(); if (!s || !isAdminUser()) return;
+  var colls = ['apps','profiles','reports','notifications','downloads','reviews'];
+  var out = {takenAt:new Date().toISOString(), project:'tatbeqaty-548c5', data:{}};
+  var i = 0;
+  function next(){
+    if (i >= colls.length){
+      var blob = new Blob([JSON.stringify(out, null, 2)], {type:'application/json'});
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'tatbeqaty-backup-' + new Date().toISOString().slice(0,10) + '.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      toast('اتنزلت النسخة الاحتياطية');
+      return;
+    }
+    var c = colls[i++];
+    xhr('GET', FS + '/' + c + '?pageSize=300&key=' + FB.apiKey, null, s.token, function(st, d){
+      out.data[c] = (st === 200 && d && d.documents) ? d.documents.map(function(doc){ var o = docToObj(doc); o.__id = o.id; return o; }) : [];
+      next();
+    });
+  }
+  next();
+}
+
+/* ---------- متابعة المطورين + المقارنة ---------- */
+function followKey(){ var s=session(); return 'tbq.follow.'+((s&&s.uid)||'anon'); }
+function getFollows(){ try{ return JSON.parse(localStorage.getItem(followKey())||'[]'); }catch(e){ return []; } }
+function isFollowing(devId){ return getFollows().indexOf(devId) >= 0; }
+function toggleFollow(devId){
+  var f = getFollows(); var i = f.indexOf(devId);
+  if (i >= 0) f.splice(i,1); else f.push(devId);
+  try{ localStorage.setItem(followKey(), JSON.stringify(f)); }catch(e){}
+  return i < 0;
+}
+function getCompare(){ try{ return JSON.parse(localStorage.getItem('tbq.compare')||'[]'); }catch(e){ return []; } }
+function setCompare(list){ try{ localStorage.setItem('tbq.compare', JSON.stringify(list.slice(0,3))); }catch(e){} }
+function toggleCompare(appId){
+  var c = getCompare(); var i = c.indexOf(appId);
+  if (i >= 0) c.splice(i,1); else { if (c.length >= 3) c.shift(); c.push(appId); }
+  setCompare(c); return i < 0;
 }
 
 /* ---------- رفع ملف APK (إعدادات من meta/config) ---------- */
@@ -994,6 +1088,7 @@ function drawPubStep(){
         '<div class="field"><label>الفئة العمرية</label><select id="p_age">'+AGES.map(function(a){ return '<option'+(d.age===a?' selected':'')+'>'+esc(a)+'</option>'; }).join('')+'</select></div>'+
         '<div class="field"><label>اللغات المدعومة</label><input id="p_langs" type="text" value="'+esc(d.langs||'')+'" placeholder="العربية، الإنجليزية"></div>'+
       '</div>'+
+      '<div class="field"><label>نوع الإصدار</label><select id="p_beta"><option value="0"'+(d.beta?'':' selected')+'>مستقر</option><option value="1"'+(d.beta?' selected':'')+'>تجريبي (Beta)</option></select></div>'+
       '<div class="field"><label>اسم المطوّر</label><input id="p_dev" type="text" value="'+esc(d.devName||((session()||{}).name||'')||'')+'"></div>'+
       '<div class="row2">'+
         '<div class="field"><label>الموقع الرسمي</label><input id="p_web" type="url" value="'+esc(d.website||'')+'" style="direction:ltr"></div>'+
@@ -1071,7 +1166,7 @@ function pubCollect(){
   if (PUB.step === 3){
     d.nameAr = pv('p_nameAr'); d.nameEn = pv('p_nameEn'); d.tagline = pv('p_tag'); d.description = pv('p_desc');
     d.features = pv('p_feat'); d.version = pv('p_ver') || '1.0.0'; d.size = pv('p_size'); d.icon = pv('p_icon');
-    d.shots = pv('p_shots'); d.video = pv('p_video'); d.age = pv('p_age'); d.langs = pv('p_langs');
+    d.shots = pv('p_shots'); d.video = pv('p_video'); d.age = pv('p_age'); d.langs = pv('p_langs'); d.beta = pv('p_beta') === '1';
     d.devName = pv('p_dev'); d.website = pv('p_web'); d.privacyUrl = pv('p_priv'); d.contact = pv('p_contact'); d.perms = pv('p_perms');
   }
   if (PUB.step === 4){
@@ -1109,6 +1204,7 @@ function pubSubmit(){
     apkUrl: d.apk || '', appStoreUrl: d.appStoreUrl || '', testflightUrl: d.testflightUrl || '', webUrl: d.webUrl || '',
     iconUrl: d.icon || '', screenshots: d.shots || '', videoUrl: d.video || '', permissions: d.perms || '',
     ageRating: d.age || 'الكل', languages: d.langs || '', website: d.website || '', privacyUrl: d.privacyUrl || '', contact: d.contact || '',
+    beta: !!d.beta,
     developerName: d.devName || s.name || s.email || '', updatedAt: new Date().toISOString()
   };
   var btn = document.getElementById('pubSend'); if (btn) btn.disabled = true;
@@ -1134,6 +1230,54 @@ function pubSubmit(){
   }
 }
 
+/* ---------- شريط المقارنة وصفحتها ---------- */
+function drawCompareBar(){
+  var old = document.getElementById('cmpBar'); if (old) old.parentNode.removeChild(old);
+  var ids = getCompare(); if (!ids.length) return;
+  var apps = state.apps || [];
+  var names = ids.map(function(id){ var a = apps.filter(function(z){ return z.id===id; })[0]; return a ? a.name : id; });
+  var bar = document.createElement('div');
+  bar.id = 'cmpBar'; bar.className = 'cmpbar';
+  bar.innerHTML = '<span>⚖️ '+esc(names.join(' ↔ '))+'</span><a class="btn primary small" href="#/compare">قارن</a>'+
+    '<button class="mini no" id="cmpClear">مسح</button>';
+  document.body.appendChild(bar);
+  var c = document.getElementById('cmpClear');
+  if (c) c.onclick = function(){ setCompare([]); drawCompareBar(); };
+}
+function renderCompare(){
+  var v = document.getElementById('view');
+  var ids = getCompare(); var apps = state.apps || [];
+  var picked = ids.map(function(id){ return apps.filter(function(z){ return z.id===id; })[0]; }).filter(function(x){ return !!x; });
+  if (picked.length < 2){
+    v.innerHTML = '<div class="panel"><h4>مقارنة التطبيقات</h4><p class="hint">اختار تطبيقين على الأقل — من صفحة أي تطبيق اضغط ⚖️.</p><a class="btn ghost" href="#/">رجوع للمتجر</a></div>';
+    return;
+  }
+  var rows = [
+    ['الاسم', function(a){ return esc(a.name); }],
+    ['الوصف القصير', function(a){ return esc(a.tagline||'—'); }],
+    ['التصنيف', function(a){ return esc(CATNAME[a.category]||'—'); }],
+    ['المنصة', function(a){ return esc(PLATNAMEX(a.platform)); }],
+    ['الإصدار', function(a){ return 'v'+esc(a.version||'—'); }],
+    ['الحجم', function(a){ return fmtSize(a.sizeBytes); }],
+    ['التقييم', function(a){ return a.ratingAvg ? Number(a.ratingAvg).toFixed(1)+' ⭐' : '—'; }],
+    ['التحميلات', function(a){ return String(Number(a.downloads||0)); }],
+    ['الفئة العمرية', function(a){ return esc(a.ageRating||'—'); }],
+    ['اللغات', function(a){ return esc(a.languages||'—'); }],
+    ['آخر تحديث', function(a){ return esc(fmtDate(a.updatedAt||a.createdAt)); }]
+  ];
+  var h = '<div class="panel"><h4>مقارنة</h4><div style="overflow-x:auto"><table class="cmptbl"><tr><th></th>'+picked.map(function(a){ return '<th>'+esc(a.name)+'</th>'; }).join('')+'</tr>';
+  for (var i=0;i<rows.length;i++){
+    h += '<tr><td><b>'+rows[i][0]+'</b></td>'+picked.map(function(a){ return '<td>'+rows[i][1](a)+'</td>'; }).join('')+'</tr>';
+  }
+  h += '</table></div><div style="margin-top:10px;display:flex;gap:8px">'+picked.map(function(a){ return '<a class="btn ghost small" href="#/app/'+esc(a.id)+'">'+esc(a.name)+'</a>'; }).join('')+'</div>'+
+    '<button class="btn ghost small" id="cmpReset" style="margin-top:10px">مسح المقارنة</button></div>';
+  v.innerHTML = h;
+  var r = document.getElementById('cmpReset');
+  if (r) r.onclick = function(){ setCompare([]); renderCompare(); };
+  translateDom(v);
+}
+function PLATNAMEX(p){ return PLATNAME[p||'android'] || 'أندرويد'; }
+
 /* ---------- لوحة المطور ---------- */
 function renderMyApps(){
   var v = document.getElementById('view'); var s = session();
@@ -1141,6 +1285,7 @@ function renderMyApps(){
   v.innerHTML = '<div class="panel"><h4>لوحة المطور</h4>'+
       '<div id="devstats" class="hint">…</div>'+
       '<div style="display:flex;gap:8px;margin:10px 0"><a class="btn primary" href="#/publish" style="flex:1">+ انشر تطبيق جديد</a><a class="btn ghost" href="#/dev/'+esc(s.uid)+'">صفحة المطور</a></div>'+
+      '<button class="btn ghost small" id="csvBtn" style="margin-bottom:10px">⬇ تصدير تقرير CSV</button>'+
       '<div id="myapps"><div class="hint">بنحمّل…</div></div></div>';
   listMyApps(function(list){
     var box = document.getElementById('myapps');
@@ -1150,6 +1295,15 @@ function renderMyApps(){
     var rej = list.filter(function(a){ return a.status==='rejected'; });
     var dl = 0, vw = 0;
     for (var i=0;i<pub.length;i++){ dl += Number(pub[i].downloads||0); vw += Number(pub[i].views||0); }
+    var csv = document.getElementById('csvBtn');
+    if (csv) csv.onclick = function(){
+      var rows = [['الاسم','الإصدار','الحالة','التحميلات','المشاهدات','التقييم']];
+      list.forEach(function(a){ rows.push([a.name||'', a.version||'', a.status||'', String(a.downloads||0), String(a.views||0), String(a.ratingAvg||0)]); });
+      var txt = rows.map(function(r){ return r.map(function(c){ return '"'+String(c).replace(/"/g,'""')+'"'; }).join(','); }).join('\n');
+      var blob = new Blob(['\ufeff'+txt], {type:'text/csv;charset=utf-8'});
+      var a2 = document.createElement('a'); a2.href = URL.createObjectURL(blob); a2.download = 'tatbeqaty-report.csv';
+      document.body.appendChild(a2); a2.click(); a2.remove();
+    };
     if (stEl) stEl.innerHTML = '<b>'+pub.length+'</b> منشور • <b>'+pend.length+'</b> قيد المراجعة • <b>'+rej.length+'</b> مرفوض • <b>'+dl+'</b> تحميل • <b>'+vw+'</b> مشاهدة';
     if (!list.length){ box.innerHTML = '<div class="hint">لسه ما رفعتش تطبيق. اضغط «انشر تطبيق جديد».</div>'; return; }
     function row(a){
@@ -1203,8 +1357,12 @@ function renderDev(uid){
     var pub = list.filter(function(a){ return a.status==='published'; });
     if (!pub.length){ box.innerHTML = '<div class="hint">مفيش تطبيقات منشورة للمطور ده.</div>'; return; }
     var name = pub[0].developerName || uid;
-    box.innerHTML = '<div style="margin-bottom:10px"><b style="font-size:16px">'+esc(name)+'</b><div class="hint">'+pub.length+' تطبيق منشور</div></div>'+
+    var fw = isFollowing(uid);
+    box.innerHTML = '<div style="margin-bottom:10px"><b style="font-size:16px">'+esc(name)+'</b><div class="hint">'+pub.length+' تطبيق منشور</div>'+
+      '<button class="btn ghost small" id="followBtn" style="margin-top:8px">'+(fw?'✓ بتتابعه':'+ تابع المطوّر')+'</button></div>'+
       pub.map(function(a){ return '<div style="padding:8px 0;border-top:1px solid var(--line)"><a href="#/app/'+esc(a.id)+'"><b>'+esc(a.name)+'</b></a><div style="font-size:12px;color:var(--dim2)">'+esc(CATNAME[a.category]||'')+' • v'+esc(a.version||'')+' • ⬇ '+Number(a.downloads||0)+'</div></div>'; }).join('');
+    var fb2 = document.getElementById('followBtn');
+    if (fb2) fb2.onclick = function(){ var now = toggleFollow(uid); fb2.textContent = now ? '✓ بتتابعه' : '+ تابع المطوّر'; toast(now ? 'بتتابع المطوّر' : 'ألغيت المتابعة'); };
   });
 }
 
@@ -1239,6 +1397,21 @@ function createNotification(doc, cb){
   var id = 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
   var body = {fields:fsFields(doc)};
   xhr('PATCH', FS+'/notifications/'+id+'?key='+FB.apiKey, body, s.token, function(st){ if (cb) cb(st===200); });
+}
+function notifyDownloaders(appId, title, body){
+  if (!isAdminUser()) return;
+  var q = {structuredQuery:{from:[{collectionId:'downloads'}], where:{fieldFilter:{field:{fieldPath:'appId'}, op:'EQUAL', value:{stringValue:appId}}}, limit:200}};
+  xhr('POST', FS + ':runQuery?key=' + FB.apiKey, q, session().token, function(st, d){
+    if (st !== 200 || !d) return;
+    var seen = {}, now = new Date().toISOString();
+    for (var i=0;i<d.length;i++){
+      if (!d[i].document) continue;
+      var u = docToObj(d[i].document).userId;
+      if (!u || seen[u]) continue;
+      seen[u] = 1;
+      createNotification({userId:u, audience:'user', appId:appId, type:'update', createdAt:now, title:title, body:body});
+    }
+  });
 }
 function notifyForApp(appId, status, reason){
   if (!isAdminUser()) return;
@@ -1600,10 +1773,16 @@ function adminSave(){
   var btn = document.getElementById('ed_save');
   btn.disabled = true;
   if (id){
+    var oldVer = '';
+    try { var row = (state.apps||[]).filter(function(z){ return z.id===id; })[0]; oldVer = row ? (row.version||'') : ''; } catch(e){}
     var mask = Object.keys(data).map(function(k){ return 'updateMask.fieldPaths=' + k; }).join('&');
     xhr('PATCH', FS+'/apps/'+id+'?'+mask+'&key='+FB.apiKey, {fields:fsFields(data)}, session().token, function(st){
       btn.disabled = false;
-      if (st === 200){ showMsg('em','اتحفظ التعديل ✅','ok'); renderAdmin(); }
+      if (st === 200){
+        if (oldVer && data.version && oldVer !== data.version){
+          notifyDownloaders(id, 'تحديث جديد: ' + data.name, 'الإصدار ' + data.version + ' بقى متاح — نزّله من المتجر.');
+        }
+        showMsg('em','اتحفظ التعديل ✅','ok'); renderAdmin(); }
       else showMsg('em','الحفظ فشل','err');
     });
   } else {
@@ -1660,6 +1839,13 @@ function renderAdmin(){
       '<div class="field"><label>Upload preset (unsigned)</label><input id="u_preset" type="text" style="direction:ltr" placeholder="unsigned_apk"></div>'+
       '<button class="btn ghost small" id="u_save">حفظ الإعدادات</button>'+
       '<div class="hint" style="margin-top:6px">لو الحقلين فاضيين، المطورين بيرفعوا الملف برابط خارجي بس.</div></div>'+
+    '<div class="panel"><h4>الإعلانات</h4><div class="msg" id="am"></div><div id="adsList"><div class="hint">بنحمّل…</div></div>'+
+      '<div class="field"><label>عنوان الإعلان</label><input id="ad_title" type="text"></div>'+
+      '<div class="field"><label>نص الإعلان</label><input id="ad_text" type="text"></div>'+
+      '<div class="field"><label>اللينك</label><input id="ad_link" type="url" style="direction:ltr" placeholder="https://"></div>'+
+      '<button class="btn ghost small" id="ad_add">إضافة إعلان</button></div>'+
+    '<div class="panel"><h4>نسخة احتياطية</h4><p class="hint">تنزيل كل بيانات المتجر في ملف JSON واحد (تطبيقات، مستخدمين، بلاغات، إشعارات، تحميلات، تقييمات).</p>'+
+      '<button class="btn ghost small" id="bk_btn">⬇ تنزيل نسخة احتياطية</button></div>'+
     '<div class="panel"><h4>البلاغات</h4><div id="reps"><div class="hint">بنحمّل…</div></div></div>'+
     '<div class="panel"><h4>المستخدمين</h4><div id="usrs"><div class="hint">بنحمّل…</div></div></div>'+
     '<div class="panel"><h4>التصنيفات</h4><div id="cats2"><div class="hint">بنحمّل…</div></div></div>';
@@ -1694,6 +1880,10 @@ function renderAdmin(){
         removeCategory(t.getAttribute('data-catdel'), function(ok){ toast(ok?'اتحذف':'فشل'); renderAdmin(); });
       }
       if (t.getAttribute('data-catadd')){ addCategory(); }
+      if (t.getAttribute('data-ver')){
+        var onv = t.getAttribute('data-on') === '1';
+        xhr('PATCH', FS+'/apps/'+t.getAttribute('data-ver')+'?updateMask.fieldPaths=verified&key='+FB.apiKey, {fields:fsFields({verified:!onv})}, session().token, function(st){ toast(st===200?'تم':'فشل'); renderAdmin(); });
+      }
       if (t.getAttribute('data-pick')){
         var onp = t.getAttribute('data-on') === '1';
         xhr('PATCH', FS+'/apps/'+t.getAttribute('data-pick')+'?updateMask.fieldPaths=editorPick&key='+FB.apiKey, {fields:fsFields({editorPick:!onp})}, session().token, function(st){ toast(st===200?'تم الترشيح':'فشل'); renderAdmin(); });
@@ -1719,6 +1909,41 @@ function renderAdmin(){
     if (c) c.value = cfg.uploadCloud || '';
     if (p2) p2.value = cfg.uploadPreset || '';
   });
+  function drawAds(){
+    var box = document.getElementById('adsList'); if (!box) return;
+    xhr('GET', FS + '/meta/ads?key=' + FB.apiKey, null, session().token, function(st, d){
+      var items = [];
+      if (st === 200 && d && d.fields && d.fields.items){ try{ items = fsParse({v:d.fields.items}).v || []; }catch(e){ items = []; } }
+      window.__ADS = items; ADS_CACHE = null;
+      if (!items.length){ box.innerHTML = '<div class="hint">مفيش إعلانات.</div>'; return; }
+      box.innerHTML = items.map(function(x, i){
+        return '<div class="devrow"><div style="flex:1;min-width:0"><b style="font-size:13px">'+esc(x.title||'')+'</b><div class="hint">'+esc(x.text||'')+'</div></div>'+
+          '<button class="mini '+(x.active?'ok':'')+'" data-adon="'+i+'">'+(x.active?'مفعّل':'موقوف')+'</button>'+
+          '<button class="mini no" data-adel="'+i+'">حذف</button></div>';
+      }).join('');
+      box.onclick = function(e){
+        var t = e.target;
+        var save = function(list){ xhr('PATCH', FS + '/meta/ads?key=' + FB.apiKey, {fields:fsFields({items:list})}, session().token, function(st2){ toast(st2===200?'تم':'فشل'); drawAds(); }); };
+        if (t.getAttribute('data-adon') !== null && t.getAttribute('data-adon') !== undefined && t.getAttribute('data-adon') !== ''){
+          var i1 = Number(t.getAttribute('data-adon')); var l1 = (window.__ADS||[]).slice(); l1[i1].active = !l1[i1].active; save(l1);
+        } else if (t.getAttribute('data-adel') !== null && t.getAttribute('data-adel') !== ''){
+          var i2 = Number(t.getAttribute('data-adel')); var l2 = (window.__ADS||[]).slice(); l2.splice(i2,1); save(l2);
+        }
+      };
+    });
+  }
+  drawAds();
+  var adAdd = document.getElementById('ad_add');
+  if (adAdd) adAdd.onclick = function(){
+    var ti = (document.getElementById('ad_title').value||'').trim();
+    if (!ti){ showMsg('am','اكتب عنوان الإعلان','err'); return; }
+    var items = (window.__ADS||[]).slice();
+    items.push({title:ti, text:(document.getElementById('ad_text').value||'').trim(), link:(document.getElementById('ad_link').value||'').trim(), active:true});
+    xhr('PATCH', FS + '/meta/ads?key=' + FB.apiKey, {fields:fsFields({items:items})}, session().token, function(st){ if (st===200){ showMsg('am','اتضاف ✅','ok'); drawAds(); } else showMsg('am','فشل','err'); });
+  };
+  var bk = document.getElementById('bk_btn');
+  if (bk) bk.onclick = backupJSON;
+
   var us = document.getElementById('u_save');
   if (us) us.onclick = function(){
     var cfg = {uploadCloud:(document.getElementById('u_cloud').value||'').trim(), uploadPreset:(document.getElementById('u_preset').value||'').trim()};
@@ -1737,6 +1962,7 @@ function renderAdmin(){
       return '<div class="pend"><div class="pi"><b>'+esc(a.name)+'</b><span>'+esc(a.developerName||'')+' • التحميلات: '+Number(a.downloads||0)+' • v'+esc(a.version||'')+'</span></div>'+
         '<div style="display:flex;gap:6px"><button class="mini '+(a.featured?'ok':'')+'" data-feat="'+esc(a.id)+'" data-on="'+(a.featured?'1':'0')+'">'+(a.featured?'★ مميز':'☆ تمييز')+'</button>'+
         '<button class="mini '+(a.editorPick?'ok':'')+'" data-pick="'+esc(a.id)+'" data-on="'+(a.editorPick?'1':'0')+'">'+(a.editorPick?'🏅 محرر':'🏅 ترشيح')+'</button>'+
+        '<button class="mini '+(a.verified?'ok':'')+'" data-ver="'+esc(a.id)+'" data-on="'+(a.verified?'1':'0')+'">'+(a.verified?'✓ موثّق':'✓ توثيق')+'</button>'+
         '<button class="mini" data-edit="'+esc(a.id)+'">✏️ تعديل</button>'+
         '<button class="mini no" data-del="'+esc(a.id)+'">حذف</button></div></div>';
     }).join('');
@@ -1901,6 +2127,7 @@ function route(){
   else if (/^#\/admin/.test(h)) renderAdmin();
   else if (/^#\/mine/.test(h)) renderMine();
   else if (/^#\/myapps/.test(h)) renderMyApps();
+  else if (/^#\/compare/.test(h)) renderCompare();
   else if (/^#\/edit\//.test(h)) renderEdit(decodeURIComponent(h.replace(/^#\/edit\//,'')));
   else if (/^#\/dev\//.test(h)) renderDev(decodeURIComponent(h.replace(/^#\/dev\//,'')));
   else if (/^#\/profile/.test(h)) renderProfile();
