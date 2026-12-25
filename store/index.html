@@ -232,8 +232,14 @@ function translateDom(root){
 function setLang(l){
   LANG = l;
   try { localStorage.setItem('tbq.lang', l); } catch(e){}
+  applyDir();
   route();
 }
+function applyDir(){
+  document.documentElement.lang = (LANG === 'en' ? 'en' : 'ar');
+  document.documentElement.dir = (LANG === 'en' ? 'ltr' : 'rtl');
+}
+applyDir();
 
 /* ---------- أدوات ---------- */
 function esc(s){ return (s||'').toString().replace(/[&<>"']/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
