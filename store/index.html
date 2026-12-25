@@ -1111,8 +1111,29 @@ function loadUploadCfg(cb){
     cb(UPLOAD_CFG);
   });
 }
+var SB_URL = 'https://fltticqdofsaztyugznt.supabase.co';
+var SB_KEY = 'sb_publishable_F_dzlzhG4pirSZM5eNNHEQ_BcfZqOj-';
+var SB_BUCKET = 'tatbeqaty-apks';
 function uploadApk(file, onProgress, cb){
   loadUploadCfg(function(cfg){
+    var sbUrl = ((cfg && cfg.sbUrl) || SB_URL).replace(/\/$/,'');
+    var sbKey = (cfg && cfg.sbKey) || SB_KEY;
+    var bucket = (cfg && cfg.sbBucket) || SB_BUCKET;
+    if (sbUrl && sbKey && bucket){
+      var nm = 'apk-' + Date.now().toString(36) + '-' + String(file.name||'app.apk').replace(/[^A-Za-z0-9._-]/g,'_');
+      var xs = new XMLHttpRequest();
+      xs.open('POST', sbUrl + '/storage/v1/object/' + bucket + '/' + encodeURIComponent(nm));
+      xs.setRequestHeader('Authorization', 'Bearer ' + sbKey);
+      xs.setRequestHeader('x-upsert', 'true');
+      if (xs.upload && onProgress) xs.upload.onprogress = function(e){ if (e.lengthComputable) onProgress(Math.round(e.loaded/e.total*100)); };
+      xs.onload = function(){
+        if (xs.status === 200 || xs.status === 201) cb(null, sbUrl + '/storage/v1/object/public/' + bucket + '/' + encodeURIComponent(nm));
+        else cb('فشل الرفع (' + xs.status + ')');
+      };
+      xs.onerror = function(){ cb('الرفع المباشر مش متاح دلوقتي — الزق لينك الملف بدل الرفع'); };
+      xs.send(file);
+      return;
+    }
     if (!cfg || !cfg.uploadCloud){ cb('الرفع المباشر مش مفعّل — الزق لينك الملف'); return; }
     var fd = new FormData();
     fd.append('file', file);
@@ -1551,9 +1572,11 @@ function renderRewards(){
 }
 
 /* ---------- إحصائيات عامة ---------- */
+var STATS_RETRY = false;
 function renderStats(){
   var v = document.getElementById('view');
   var apps = state.apps || [];
+  if (!apps.length && !STATS_RETRY){ STATS_RETRY = true; loadApps(true, function(){ renderStats(); }); }
   var dl = 0, views = 0, rates = 0, devs = {};
   for (var i=0;i<apps.length;i++){
     dl += Number(apps[i].downloads||0); views += Number(apps[i].views||0);
@@ -2139,6 +2162,9 @@ function renderAdmin(){
     '<div class="panel"><h4>إعدادات رفع الملفات</h4><div class="msg" id="um"></div>'+
       '<div class="field"><label>اسم الحساب (Cloud name)</label><input id="u_cloud" type="text" style="direction:ltr" placeholder="my-cloud-name"></div>'+
       '<div class="field"><label>Upload preset (unsigned)</label><input id="u_preset" type="text" style="direction:ltr" placeholder="unsigned_apk"></div>'+
+      '<div class="field"><label>Supabase URL</label><input id="u_sburl" type="text" style="direction:ltr" placeholder="https://xxxx.supabase.co"></div>'+
+      '<div class="field"><label>Supabase publishable key</label><input id="u_sbkey" type="text" style="direction:ltr"></div>'+
+      '<div class="field"><label>اسم الـbucket</label><input id="u_sbbucket" type="text" style="direction:ltr" placeholder="tatbeqaty-apks"></div>'+
       '<button class="btn ghost small" id="u_save">حفظ الإعدادات</button>'+
       '<div class="hint" style="margin-top:6px">لو الحقلين فاضيين، المطورين بيرفعوا الملف برابط خارجي بس.</div></div>'+
     '<div class="panel"><h4>الإعلانات</h4><div class="msg" id="am"></div><div id="adsList"><div class="hint">بنحمّل…</div></div>'+
@@ -2210,6 +2236,10 @@ function renderAdmin(){
     var c = document.getElementById('u_cloud'), p2 = document.getElementById('u_preset');
     if (c) c.value = cfg.uploadCloud || '';
     if (p2) p2.value = cfg.uploadPreset || '';
+    var su = document.getElementById('u_sburl'), sk = document.getElementById('u_sbkey'), sbk = document.getElementById('u_sbbucket');
+    if (su) su.value = cfg.sbUrl || SB_URL;
+    if (sk) sk.value = cfg.sbKey || SB_KEY;
+    if (sbk) sbk.value = cfg.sbBucket || SB_BUCKET;
   });
   function drawAds(){
     var box = document.getElementById('adsList'); if (!box) return;
@@ -2248,7 +2278,8 @@ function renderAdmin(){
 
   var us = document.getElementById('u_save');
   if (us) us.onclick = function(){
-    var cfg = {uploadCloud:(document.getElementById('u_cloud').value||'').trim(), uploadPreset:(document.getElementById('u_preset').value||'').trim()};
+    var cfg = {uploadCloud:(document.getElementById('u_cloud').value||'').trim(), uploadPreset:(document.getElementById('u_preset').value||'').trim(),
+      sbUrl:(document.getElementById('u_sburl').value||'').trim(), sbKey:(document.getElementById('u_sbkey').value||'').trim(), sbBucket:(document.getElementById('u_sbbucket').value||'').trim()};
     xhr('PATCH', FS + '/meta/config?key=' + FB.apiKey, {fields: fsFields(cfg)}, session().token, function(st){
       if (st === 200){ UPLOAD_CFG = cfg; showMsg('um','اتحفظ ✅','ok'); } else showMsg('um','الحفظ فشل','err');
     });
