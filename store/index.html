@@ -88,6 +88,8 @@ header.top{position:sticky;top:0;z-index:40;background:rgba(10,15,29,.86);backdr
 .steps{counter-reset:s;list-style:none;padding:0;margin:0;display:grid;gap:9px}
 .steps li{position:relative;padding-inline-start:32px;font-size:13px;color:var(--dim);counter-increment:s}
 .steps li:before{content:counter(s);position:absolute;inset-inline-start:0;top:1px;width:22px;height:22px;border-radius:50%;background:rgba(59,130,246,.15);color:#93c5fd;font-size:11px;font-weight:900;display:grid;place-items:center}
+.shots{display:flex;gap:8px;overflow-x:auto;padding:4px 0}
+.shots img{height:210px;border-radius:10px;border:1px solid var(--line);flex:0 0 auto}
 .pend{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:10px}
 .pend .pi{flex:1;min-width:0}
 .pend .pi b{display:block;font-size:14px}
@@ -159,6 +161,18 @@ function isAdminUser(){ var s = session(); return !!s && s.uid === ADMIN_UID; }
 var LANG = (function(){ try { return localStorage.getItem('tbq.lang') || 'ar'; } catch(e){ return 'ar'; } })();
 var DICT = {
   'متجر تطبيقات وألعاب مجاني':'Free apps & games store',
+  'صور من داخل التطبيق (اختياري)':'Screenshots (optional)',
+  'تظهر في صفحة التطبيق — لينك صورة في كل سطر (٦ صور كحد أقصى).':'Shown on the app page — one image link per line (up to 6).',
+  'حط لينك صورة في كل سطر':'One image link per line',
+  'الصلاحيات المطلوبة (اختياري)':'Permissions (optional)',
+  'الإنترنت، الكاميرا، الموقع':'Internet, camera, location',
+  'صور من التطبيق':'Screenshots',
+  'آخر تحديث:':'Last updated:',
+  'الصلاحيات:':'Permissions:',
+  '⭐ مميزة':'⭐ Featured',
+  'مفيش تطبيقات تانية لسه.':'No other apps yet.',
+  'ابدأ المراجعة':'Start review',
+  '👁 ابدأ المراجعة':'👁 Start review',
   'دخول':'Sign in','خروج':'Sign out','مكتبتي':'My library','لوحة المراجعة':'Review panel','تطبيقي':'My apps',
   'انشر تطبيقك':'Publish your app','تطبيقاتي':'Tatbeqaty',
   'متجر تطبيقات وألعاب أندرويد مجاني. ارفع تطبيقك، وهو بيتراجع قبل النشر — مجانًا بالكامل.':'A free Android apps & games store. Upload your app and it gets reviewed before publishing — completely free.',
@@ -245,6 +259,11 @@ applyDir();
 function esc(s){ return (s||'').toString().replace(/[&<>"']/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
 function norm(s){ return (s||'').toString().replace(/[أإآا]/g,'ا').replace(/ة/g,'ه').replace(/[ىي]/g,'ي').replace(/[\u064B-\u0652]/g,'').toLowerCase().trim(); }
 function fmtSize(b){ b = Number(b||0); return b >= 1048576 ? (b/1048576).toFixed(2)+' ميجا' : Math.round(b/1024)+' كيلو'; }
+function fmtDate(iso){ if(!iso) return '—'; var d = new Date(iso); if (isNaN(d.getTime())) return '—';
+  var ar = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+  var en = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  var m = (LANG === 'en') ? en : ar;
+  return d.getDate()+' '+m[d.getMonth()]+' '+d.getFullYear(); }
 function toast(m){ var t = document.getElementById('toast'); t.textContent = m; t.className = 'toast show'; setTimeout(function(){ t.className='toast'; }, 2600); }
 function xhr(method, url, body, token, cb){
   var x = new XMLHttpRequest();
@@ -343,8 +362,8 @@ function listPending(token, cb){
 function setStatus(appId, status, reason, cb){
   var s = session();
   var body = {fields:fsFields({status:status, reviewedAt:new Date().toISOString(), rejectionReason:reason||''})};
-  if (status === 'published'){ body.fields.publishedAt = {stringValue:new Date().toISOString()}; }
-  xhr('PATCH', FS+'/apps/'+appId+'?updateMask.fieldPaths=status&updateMask.fieldPaths=reviewedAt&updateMask.fieldPaths=rejectionReason'+(status==='published'?'&updateMask.fieldPaths=publishedAt':'')+'&key='+FB.apiKey, body, s.token, function(st, d){
+  if (status === 'published'){ body.fields.publishedAt = {stringValue:new Date().toISOString()}; body.fields.updatedAt = {stringValue:new Date().toISOString()}; }
+  xhr('PATCH', FS+'/apps/'+appId+'?updateMask.fieldPaths=status&updateMask.fieldPaths=reviewedAt&updateMask.fieldPaths=rejectionReason'+(status==='published'?'&updateMask.fieldPaths=publishedAt&updateMask.fieldPaths=updatedAt':'')+'&key='+FB.apiKey, body, s.token, function(st, d){
     cb(st === 200, st);
   });
 }
@@ -500,14 +519,21 @@ function renderHome(){
             '<p>كن أول واحد ينشر تطبيقك على المتجر.</p>'+
             '<a class="btn primary" style="max-width:280px;margin:0 auto" href="#/publish">انشر تطبيقك الآن</a></div>';
   } else {
+    var cardHTML = function(a){
+      return '<a class="card" href="#/app/'+esc(a.id)+'">'+
+        '<div class="row">'+iconHTML(a)+'<div class="nm">'+esc(a.name)+'</div></div>'+
+        '<div class="ds">'+esc(a.tagline||'')+'</div>'+
+        '<div><span class="tag">'+esc(CATNAME[a.category]||'')+'</span> <span class="tag">'+fmtSize(a.sizeBytes)+'</span></div>'+
+      '</a>';
+    };
+    var feat = list.filter(function(a){ return a.featured; });
+    var rest = list.filter(function(a){ return !a.featured; });
+    if (feat.length && !q && state.cat === 'all'){
+      html += '<div class="sect"><h3>⭐ مميزة</h3><div class="line"></div></div><div class="grid">'+feat.map(cardHTML).join('')+'</div>';
+    }
+    var mainList = (q || state.cat !== 'all') ? list : rest;
     html += '<div class="sect"><h3>'+ (q ? 'نتيجة البحث' : (state.cat==='all' ? 'كل التطبيقات' : CATNAME[state.cat])) +'</h3><div class="line"></div></div><div class="grid">'+
-      list.map(function(a){
-        return '<a class="card" href="#/app/'+esc(a.id)+'">'+
-          '<div class="row">'+iconHTML(a)+'<div class="nm">'+esc(a.name)+'</div></div>'+
-          '<div class="ds">'+esc(a.tagline||'')+'</div>'+
-          '<div><span class="tag">'+esc(CATNAME[a.category]||'')+'</span> <span class="tag">'+fmtSize(a.sizeBytes)+'</span></div>'+
-        '</a>';
-      }).join('')+'</div>';
+      (mainList.length ? mainList.map(cardHTML).join('') : '<div class="hint" style="padding:8px 0">مفيش تطبيقات تانية لسه.</div>')+'</div>';
   }
   html += '<footer>تطبيقاتي | TATBEQATY 📱 — <a href="#/about">عن المتجر</a> • <a href="#/install">ثبّت التطبيق</a></footer>';
   v.innerHTML = html;
@@ -539,7 +565,10 @@ function renderApp(id){
     '</div>'+
     '<a class="btn primary" id="dlBtn" href="'+esc(app.apkUrl||'#')+'" target="_blank" rel="noopener">⬇ تحميل APK — '+fmtSize(app.sizeBytes)+'</a>'+
     '<div class="panel"><h4>الوصف</h4><p>'+esc(app.description||'')+'</p></div>'+
-    '<div class="panel"><h4>التفاصيل</h4><p>التصنيف: '+esc(CATNAME[app.category]||'')+' • النسخة: '+esc(app.version||'')+' • الحجم: '+fmtSize(app.sizeBytes)+' • المطوّر: '+esc(app.developerName||'—')+'</p></div>'+
+    (function(){ var sh=(app.screenshots||'').split('\n').filter(function(x){ return x.indexOf('http')===0; }); if(!sh.length) return ''; return '<div class="panel"><h4>صور من التطبيق</h4><div class="shots">'+sh.map(function(u){ return '<img src="'+esc(u)+'" alt="" loading="lazy">'; }).join('')+'</div></div>'; })()+
+    '<div class="panel"><h4>التفاصيل</h4><p>التصنيف: '+esc(CATNAME[app.category]||'')+' • النسخة: '+esc(app.version||'')+' • الحجم: '+fmtSize(app.sizeBytes)+' • المطوّر: '+esc(app.developerName||'—')+'</p>'+
+      '<p>آخر تحديث: '+esc(fmtDate(app.updatedAt||app.publishedAt||app.createdAt))+'</p>'+
+      (app.permissions ? '<p>الصلاحيات: '+esc(app.permissions)+'</p>' : '')+'</div>'+
     '<div class="panel"><h4>التقييمات</h4><div id="revs"><div class="hint">بنحمّل التقييمات…</div></div>'+
       (mine ? '<div style="margin-top:12px;border-top:1px solid var(--line);padding-top:12px">'+
         '<div class="field"><label>قيّم التطبيق</label><div id="rateRow" style="font-size:26px;letter-spacing:6px;cursor:pointer;color:#fbbf24">☆☆☆☆☆</div></div>'+
@@ -748,6 +777,8 @@ function renderPublish(){
       '<div class="field"><label>حجم الملف (ميجا)</label><input id="f_size" type="number" step="0.1" placeholder="12.5"></div>'+
       '<div class="field"><label>لينك الأيقونة</label><input id="f_icon" type="url" placeholder="https://.../icon.png"></div>'+
     '</div>'+
+    '<div class="field"><label>صور من داخل التطبيق (اختياري)</label><textarea id="f_shots" placeholder="حط لينك صورة في كل سطر"></textarea><div class="hint">تظهر في صفحة التطبيق — لينك صورة في كل سطر (٦ صور كحد أقصى).</div></div>'+
+    '<div class="field"><label>الصلاحيات المطلوبة (اختياري)</label><input id="f_perms" type="text" placeholder="الإنترنت، الكاميرا، الموقع"></div>'+
     '<button class="btn primary" id="doPublish">إرسال للمراجعة</button>'+
     '<div class="hint" style="text-align:center;margin-top:8px">هيراجع خلال ٣ أيام كحد أقصى، ولو اترفض هيوصلك السبب.</div>'+
     '</div>';
@@ -765,15 +796,20 @@ function submitApp(){
   var apkUrl = document.getElementById('f_apk').value.trim();
   var sizeMb = parseFloat(document.getElementById('f_size').value || '0');
   var iconUrl = document.getElementById('f_icon').value.trim();
+  var shotsEl = document.getElementById('f_shots');
+  var shots = shotsEl ? shotsEl.value.split('\n').map(function(x){ return x.trim(); }).filter(function(x){ return x.indexOf('http') === 0; }).slice(0,6) : [];
+  var permsEl = document.getElementById('f_perms');
+  var perms = permsEl ? permsEl.value.trim() : '';
   if (!name || !desc || !ver){ showMsg('m','كمّل الحقول المطلوبة (*)','err'); return; }
   if (!apkUrl || apkUrl.indexOf('http') !== 0){ showMsg('m','حط لينك APK صحيح يبدأ بـ http','err'); return; }
   var slug = name.replace(/[^\u0621-\u064Aa-zA-Z0-9]+/g,'-').toLowerCase().slice(0,40) + '-' + Date.now().toString(36);
   var doc = {
     name:name, tagline:tag, description:desc, category:cat, version:ver, packageName:pkg,
     sizeBytes:Math.round(sizeMb*1048576), apkUrl:apkUrl, iconUrl:iconUrl,
+    screenshots:shots.join('\n'), permissions:perms,
     developerId:s.uid, developerName:(s.name||s.email||''), status:'submitted',
     featured:false, downloads:0, createdAt:new Date().toISOString(),
-    submittedAt:new Date().toISOString()
+    submittedAt:new Date().toISOString(), updatedAt:new Date().toISOString()
   };
   showMsg('m','بنرسل الطلب…','ok');
   xhr('POST', FS+'/apps?documentId='+encodeURIComponent(slug)+'&key='+FB.apiKey, {fields:fsFields(doc)}, s.token, function(st, d){
@@ -869,6 +905,7 @@ function renderAdmin(){
         }
         deleteApp(t.getAttribute('data-del'), function(ok){ toast(ok?'اتحذف':'فشل الحذف'); renderAdmin(); });
       }
+      if (t.getAttribute('data-rev')){ setStatus(t.getAttribute('data-rev'),'in_review','',function(ok){ toast(ok?'قيد المراجعة':'فشل'); renderAdmin(); }); }
       if (t.getAttribute('data-feat')){
         var on = t.getAttribute('data-on') === '1';
         setFeatured(t.getAttribute('data-feat'), !on, function(ok){ toast(ok?'تم التغيير':'فشل'); renderAdmin(); });
@@ -894,9 +931,10 @@ function renderAdmin(){
     var box = document.getElementById('pend');
     if (!list.length){ box.innerHTML = '<div class="empty"><div class="big">✅</div><b>مفيش طلبات في الانتظار</b></div>'; return; }
     box.innerHTML = list.map(function(a){
-      return '<div class="pend"><div class="pi"><b>'+esc(a.name)+'</b><span>'+esc(a.developerName||'')+' • '+fmtSize(a.sizeBytes)+' • v'+esc(a.version||'')+' • '+esc(CATNAME[a.category]||'')+'</span>'+
+      return '<div class="pend"><div class="pi"><b>'+esc(a.name)+'</b><span>'+esc(a.developerName||'')+' • '+fmtSize(a.sizeBytes)+' • v'+esc(a.version||'')+' • '+esc(CATNAME[a.category]||'')+' • <b>'+esc(STATUS_AR[a.status]||a.status||'')+'</b></span>'+
+        (a.permissions ? '<span style="font-size:11px;color:var(--dim2)">الصلاحيات: '+esc(a.permissions)+'</span>' : '')+
         (a.apkUrl ? '<span style="font-size:11px;color:var(--dim2);direction:ltr;text-align:right">'+esc(a.apkUrl)+'</span>' : '')+'</div>'+
-        '<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="mini ok" data-ok="'+esc(a.id)+'">نشر</button><button class="mini no" data-no="'+esc(a.id)+'">رفض</button><button class="mini no" data-del="'+esc(a.id)+'">حذف</button></div></div>';
+        '<div style="display:flex;gap:6px;flex-wrap:wrap">'+(a.status==='submitted'?'<button class="mini" data-rev="'+esc(a.id)+'">👁 ابدأ المراجعة</button>':'')+'<button class="mini ok" data-ok="'+esc(a.id)+'">نشر</button><button class="mini no" data-no="'+esc(a.id)+'">رفض</button><button class="mini no" data-del="'+esc(a.id)+'">حذف</button></div></div>';
     }).join('');
     bind(box);
   });
