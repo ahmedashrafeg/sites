@@ -18,7 +18,7 @@
   --grad:linear-gradient(135deg,#2563eb 0%,#7c3aed 55%,#db2777 100%);--r:18px;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0}
+html,body{margin:0;padding:0;max-width:100%;overflow-x:hidden}
 body{background:radial-gradient(1100px 600px at 80% -10%,#1e2b52 0%,transparent 60%),var(--bg);
   color:var(--txt);font-family:'Cairo',system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;
   font-size:15px;line-height:1.7;min-height:100vh;padding-bottom:30px}
@@ -54,7 +54,7 @@ header.top{position:sticky;top:0;z-index:40;background:rgba(10,15,29,.86);backdr
 .searchbar input{width:100%;padding:14px 46px 14px 16px;border-radius:16px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-family:inherit;font-size:15px;outline:none}
 .searchbar input:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(59,130,246,.18)}
 .searchbar .sicon{position:absolute;inset-inline-end:14px;top:50%;transform:translateY(-50%);color:var(--dim2);pointer-events:none}
-.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 12px;scrollbar-width:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:4px 0 12px}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:0 0 auto;padding:9px 15px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--dim);font-weight:800;font-size:13px}
 .chip.on{background:var(--grad);border-color:transparent;color:#fff}
@@ -87,6 +87,14 @@ header.top{position:sticky;top:0;z-index:40;background:rgba(10,15,29,.86);backdr
 @media (max-width:520px){.row2{grid-template-columns:1fr}
   .apkdl{font-size:18px;padding:18px 20px;max-width:100%;border-radius:16px}
   .apkdl.top{margin:0 auto 10px}}
+@media (max-width:430px){
+  .chip{font-size:12px;padding:8px 12px}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+  .panel{padding:13px}
+  .hero h2{font-size:21px}
+  .pend{flex-wrap:wrap}
+  .btn{font-size:15px;padding:14px 18px}
+}
 @media (max-width:620px){
   .topin{flex-wrap:wrap;gap:8px;padding:8px 12px}
   .brand h1{font-size:13.5px;white-space:normal;line-height:1.25;max-width:190px}
@@ -627,7 +635,7 @@ function renderHome(){
       (mainList.length ? mainList.map(cardHTML).join('') : '<div class="hint" style="padding:8px 0">مفيش تطبيقات تانية لسه.</div>')+'</div>'+
       (pages.done ? '' : '<div style="text-align:center;margin:6px 0 14px"><button class="btn ghost small" id="moreBtn">تحميل المزيد</button></div>');
   }
-  html += '<footer>تطبيقاتي | TATBEQATY 📱 — <a href="#/about">عن المتجر</a> • <a href="#/install">ثبّت التطبيق</a> • <a href="/sites/store/tatbeqaty.apk" target="_blank" rel="noopener">⬇ تنزيل التطبيق</a></footer>';
+  html += '<footer>تطبيقاتي | TATBEQATY 📱 — <a href="#/about">عن المتجر</a> • <a href="#/install">ثبّت التطبيق</a> • <a href="#/privacy">سياسة الخصوصية</a> • <a href="#/terms">شروط الاستخدام</a> • <a href="/sites/store/tatbeqaty.apk" target="_blank" rel="noopener">⬇ تنزيل التطبيق</a></footer>';
   v.innerHTML = html;
 
   var inp = document.getElementById('q');
@@ -927,6 +935,84 @@ function tbqBgCheck(){
 }
 window.tbqBgCheck = tbqBgCheck;
 
+
+/* ---------- السياسات والشروط ---------- */
+var LEGAL = {
+  privacy: {
+    ar: { title:'سياسة الخصوصية', updated:'آخر تحديث: ديسمبر 2026',
+      sections: [
+        ['مين إحنا', 'تطبيقاتي | TATBEQATY 📱 متجر مجاني لنشر وتحميل تطبيقات وألعاب الأندرويد. الصفحة دي بتوضح إيه البيانات اللي بنجمعها وإزاي بنستخدمها.'],
+        ['البيانات اللي بنجمعها', 'الإيميل والاسم اللي بتكتبهم عند إنشاء الحساب. سجل التحميلات والمفضلة والتقييمات والتعليقات. بيانات التطبيقات اللي بتنشرها (الاسم، الوصف، الصور، الصلاحيات، لينك الملف). ولو فعّلت الإشعارات في تطبيق المتجر، بنحفظ معرّف الجهاز عشان الإشعارات توصلك.'],
+        ['إزاي بنستخدمها', 'تشغيل المتجر وتحسينه، توصيل إشعارات التطبيقات الجديدة والتحديثات وحالة طلبك، مراجعة التطبيقات المرفوعة، ومنع الإساءة أو المحتوى المخالف.'],
+        ['فين بتتخزن', 'البيانات بتتخزن على Google Firebase (تسجيل الدخول وقاعدة البيانات) على سيرفرات جوجل. الملفات نفسها (APK) بتتستضاف على GitHub Pages أو على اللينك اللي المطور بيحدده.'],
+        ['المشاركة', 'إحنا مش بنبيع بياناتك ومش بنشاركها لأغراض تجارية. بيانات التطبيق المنشور (الاسم، الوصف، اسم المطور، الصور) ظاهرة لكل زوار المتجر لأنها جزء من الخدمة.'],
+        ['التخزين على جهازك', 'بنحفظ على جهازك جلسة الدخول واللغة المختارة وسجل التحميلات عشان الخدمة تشتغل. تقدر تمسحهم في أي وقت من إعدادات المتصفح.'],
+        ['الاحتفاظ والحذف', 'بنسيب بياناتك طول ما حسابك موجود. تقدر تطلب حذف حسابك وبياناتك في أي وقت بالتواصل مع الإدارة وهننفذ الطلب.'],
+        ['الأطفال', 'الخدمة مش موجهة للأطفال أقل من 13 سنة، ومش بنجمع بياناتهم عن قصد.'],
+        ['التعديلات', 'لو غيرنا السياسة هننشر النسخة الجديدة على الصفحة دي مع تاريخ التحديث.'],
+        ['التواصل', 'لأي سؤال عن بياناتك: admin@tatbeqaty.app']
+      ]},
+    en: { title:'Privacy Policy', updated:'Last updated: December 2026',
+      sections: [
+        ['Who we are', 'Tatbeqaty is a free store for publishing and downloading Android apps and games. This page explains what data we collect and how we use it.'],
+        ['What we collect', 'Your email and display name when you create an account. Your downloads, favorites, ratings and comments. The apps you publish (name, description, images, permissions, file link). If you enable notifications in the store app, we keep a device identifier so notifications can reach you.'],
+        ['How we use it', 'To run and improve the store, to send notifications about new apps, updates and your submission status, to review submitted apps, and to prevent abuse or policy violations.'],
+        ['Where it is stored', 'Data is stored in Google Firebase (Authentication and Firestore) on Google servers. App files (APK) are hosted on GitHub Pages or at the link the developer provides.'],
+        ['Sharing', 'We do not sell your data or share it for marketing. Published app details (name, description, developer name, images) are public to every store visitor because they are part of the service.'],
+        ['On your device', 'We store your session, your language choice and your download history on your device so the store works. You can clear them from your browser settings at any time.'],
+        ['Retention and deletion', 'We keep your data while your account exists. You can ask us to delete your account and data at any time by contacting the admin, and we will do it.'],
+        ['Children', 'The service is not directed to children under 13 and we do not knowingly collect their data.'],
+        ['Changes', 'If we change this policy we will publish the new version on this page with an updated date.'],
+        ['Contact', 'For any privacy question: admin@tatbeqaty.app']
+      ]}
+  },
+  terms: {
+    ar: { title:'شروط الاستخدام', updated:'آخر تحديث: ديسمبر 2026',
+      sections: [
+        ['الموافقة', 'استخدامك للمتجر أو تحميلك لأي تطبيق منه معناه إنك موافق على الشروط دي وعلى سياسة الخصوصية.'],
+        ['الحساب', 'لازم تكون بياناتك صحيحة، وإنت مسؤول عن الحفاظ على كلمة السر وعن كل نشاط بيحصل على حسابك.'],
+        ['نشر التطبيقات', 'لازم تكون مالك التطبيق أو عندك ترخيص بنشره. ممنوع: التطبيقات المقرصنة أو المعدّلة بدون إذن، البرمجيات الضارة أو التجسسية، التطبيقات المزيفة أو المنتحلة لهوية تطبيق تاني، وأي محتوى مخالف للقانون أو للآداب.'],
+        ['المراجعة', 'كل تطبيق بيتراجع قبل النشر خلال ٣ أيام كحد أقصى. للإدارة الحق في الموافقة أو الرفض أو الحذف، وبيوصل للمطور سبب الرفض.'],
+        ['مسؤولية المطور', 'المطور مسؤول بالكامل عن تطبيقه: محتواه، صلاحياته، وحقوق الملكية الفكرية فيه، وأي ضرر ينتج عنه.'],
+        ['التحميل والتثبيت', 'التحميل مجاني. تثبيت التطبيقات من برة جوجل بلاي بيتطلب السماح بالمصادر غير المعروفة على جهازك، وإنت اللي بتاخد القرار ده.'],
+        ['إخلاء المسؤولية', 'المتجر بيعرض التطبيقات زي ما هي من مطوريها، ومش بيضمن إنها مناسبة لجهازك أو خالية من الأخطاء. بنراجع بس، ومش بنقدر نضمن سلوك أي تطبيق بعد التثبيت.'],
+        ['الحسابات المخالفة', 'لينا الحق في إيقاف أو حذف أي حساب أو تطبيق بيخالف الشروط دي.'],
+        ['الملكية الفكرية', 'لو شايف إن تطبيق بينتهك حقوقك، بلّغ عنه من صفحة التطبيق أو راسل الإدارة وهنراجعه ونشيله لو ثبت.'],
+        ['تعديل الشروط', 'ممكن نحدّث الشروط، والنسخة السارية هي اللي على الصفحة دي.'],
+        ['التواصل', 'admin@tatbeqaty.app']
+      ]},
+    en: { title:'Terms of Use', updated:'Last updated: December 2026',
+      sections: [
+        ['Acceptance', 'Using the store or downloading any app from it means you accept these terms and the privacy policy.'],
+        ['Your account', 'Your details must be accurate. You are responsible for keeping your password safe and for everything that happens on your account.'],
+        ['Publishing apps', 'You must own the app or hold a licence to publish it. Not allowed: pirated or modified apps without permission, malware or spyware, fake or impersonating apps, and any content that breaks the law or public decency.'],
+        ['Review', 'Every app is reviewed before publishing, within 3 days at most. The admin may approve, reject or remove an app, and the developer receives the reason for a rejection.'],
+        ['Developer responsibility', 'The developer is fully responsible for their app: its content, its permissions, its intellectual property, and any harm it causes.'],
+        ['Download and install', 'Downloads are free. Installing apps from outside Google Play requires allowing unknown sources on your device, and that choice is yours.'],
+        ['Disclaimer', 'The store shows apps as provided by their developers and does not guarantee that an app fits your device or is free of bugs. We review apps but cannot guarantee their behaviour after installation.'],
+        ['Violating accounts', 'We may suspend or delete any account or app that breaks these terms.'],
+        ['Intellectual property', 'If an app infringes your rights, report it from the app page or contact the admin, and we will review it and remove it if the claim holds.'],
+        ['Changes', 'We may update these terms. The version on this page is the one in force.'],
+        ['Contact', 'admin@tatbeqaty.app']
+      ]}
+  }
+};
+function renderLegal(kind){
+  var v = document.getElementById('view');
+  var L = LEGAL[kind] || LEGAL.privacy;
+  var d = (LANG === 'en') ? L.en : L.ar;
+  v.innerHTML = '<div style="padding:10px 0"><a class="btn ghost small" href="#/about">→ '+(LANG==='en'?'Back':'رجوع')+'</a></div>'+
+    '<div class="panel"><h4>'+esc(d.title)+'</h4><div class="hint" style="margin-bottom:10px">'+esc(d.updated)+'</div>'+
+    d.sections.map(function(sec){
+      return '<div style="margin:12px 0"><b style="display:block;margin-bottom:4px">'+esc(sec[0])+'</b><p style="margin:0;font-size:13.5px;color:var(--dim)">'+esc(sec[1])+'</p></div>';
+    }).join('')+
+    '</div>'+
+    '<div class="panel"><h4>'+(LANG==='en'?'Also read':'اقرأ كمان')+'</h4>'+
+      '<a class="btn ghost small" href="'+(kind==='privacy'?'#/terms':'#/privacy')+'" style="margin-bottom:8px">'+(kind==='privacy'?(LANG==='en'?'Terms of Use':'شروط الاستخدام'):(LANG==='en'?'Privacy Policy':'سياسة الخصوصية'))+'</a>'+
+      '<a class="btn ghost small" href="#/about">'+(LANG==='en'?'About the store':'عن المتجر')+'</a>'+
+    '</div>';
+}
+
 function renderProfile(){
   var v = document.getElementById('view');
   var s = session();
@@ -1033,6 +1119,7 @@ function renderPublish(){
     '<div class="field"><label>الصلاحيات المطلوبة (اختياري)</label><input id="f_perms" type="text" placeholder="الإنترنت، الكاميرا، الموقع"></div>'+
     '<button class="btn primary" id="doPublish">إرسال للمراجعة</button>'+
     '<div class="hint" style="text-align:center;margin-top:8px">هيراجع خلال ٣ أيام كحد أقصى، ولو اترفض هيوصلك السبب.</div>'+
+    '<div class="hint" style="text-align:center;margin-top:6px">بإرسالك التطبيق إنت موافق على <a href="#/terms" style="color:#8ab4ff">شروط الاستخدام</a> و<a href="#/privacy" style="color:#8ab4ff">سياسة الخصوصية</a>.</div>'+
     '</div>';
   document.getElementById('doPublish').onclick = submitApp;
 }
@@ -1362,6 +1449,8 @@ function route(){
   else if (/^#\/myapps/.test(h)) renderMyApps();
   else if (/^#\/profile/.test(h)) renderProfile();
   else if (/^#\/notifications/.test(h)) renderNotifications();
+  else if (/^#\/privacy/.test(h)) renderLegal('privacy');
+  else if (/^#\/terms/.test(h)) renderLegal('terms');
   else renderHome();
   refreshAuthSlot();
   translateDom(document.getElementById('view'));
