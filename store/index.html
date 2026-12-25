@@ -1283,7 +1283,8 @@ function adminSave(){
     });
   } else {
     data.status = 'submitted'; data.developerId = session().uid;
-    data.createdAt = new Date().toISOString(); data.downloads = 0;
+    data.createdAt = new Date().toISOString(); data.submittedAt = new Date().toISOString();
+    data.downloads = 0; data.featured = false; data.ratingAvg = 0; data.ratingCount = 0;
     xhr('POST', FS+'/apps?key='+FB.apiKey, {fields:fsFields(data)}, session().token, function(st, d){
       if (st !== 200){ btn.disabled = false; showMsg('em','الإضافة فشلت','err'); return; }
       var nid = d.name.split('/').pop();
