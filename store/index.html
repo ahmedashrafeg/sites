@@ -50,6 +50,16 @@ html,body{margin:0;padding:0;max-width:100%;overflow-x:hidden}
 .shr.fb{border-color:#1877f2}
 .shr.tg{border-color:#2aabee}
 .shareStore{margin-top:14px}
+.badges{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.badge{display:flex;flex-direction:column;align-items:center;gap:2px;border:1px solid var(--line);border-radius:14px;padding:10px 6px;opacity:.45}
+.badge.on{opacity:1;border-color:#6d5efc;background:rgba(109,94,252,.14)}
+.badge span{font-size:20px}
+.badge b{font-size:12px}
+.badge small{font-size:10.5px;color:var(--dim2);text-align:center}
+.statgrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px}
+.statgrid div{border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center}
+.statgrid b{display:block;font-size:18px}
+.statgrid span{font-size:11px;color:var(--dim2)}
 body{background:radial-gradient(1100px 600px at 80% -10%,#1e2b52 0%,transparent 60%),var(--bg);
   color:var(--txt);font-family:'Cairo',system-ui,-apple-system,'Segoe UI',Tahoma,sans-serif;
   font-size:15px;line-height:1.7;min-height:100vh;padding-bottom:30px}
@@ -430,7 +440,9 @@ function signUp(email, password, name, cb){
     if (st !== 200){ cb(errAr(d), null); return; }
     var s = {uid:d.localId, email:d.email, token:d.idToken, refreshToken:d.refreshToken, name:name};
     saveSession(s);
-    xhr('PATCH', FS+'/profiles/'+d.localId+'?key='+FB.apiKey, {fields:fsFields({displayName:name, email:email, role:'developer', createdAt:new Date().toISOString()})}, d.idToken, function(){ cb(null, s); });
+    var prof = {displayName:name, email:email, role:'developer', createdAt:new Date().toISOString()};
+    try{ var rf = localStorage.getItem('tbq.ref'); if (rf) prof.referredBy = rf; }catch(e){}
+    xhr('PATCH', FS+'/profiles/'+d.localId+'?key='+FB.apiKey, {fields:fsFields(prof)}, d.idToken, function(){ cb(null, s); });
   });
 }
 function signIn(email, password, cb){
@@ -797,7 +809,7 @@ function renderHome(){
     '</div>'+
     shareRow(storeUrl(), 'تطبيقاتي | TATBEQATY 📱')+
     '</div>';
-  html += '<footer>تطبيقاتي | TATBEQATY 📱 — <a href="#/about">عن المتجر</a> • <a href="#/install">ثبّت التطبيق</a> • <a href="#/privacy">سياسة الخصوصية</a> • <a href="#/terms">شروط الاستخدام</a> • <a href="/sites/store/tatbeqaty.apk" target="_blank" rel="noopener">⬇ تنزيل التطبيق</a></footer>';
+  html += '<footer>تطبيقاتي | TATBEQATY 📱 — <a href="#/about">عن المتجر</a> • <a href="#/install">ثبّت التطبيق</a> • <a href="#/community">المجتمع</a> • <a href="#/stats">إحصائيات</a> • <a href="#/rewards">نقاطي</a> • <a href="#/privacy">سياسة الخصوصية</a> • <a href="#/terms">شروط الاستخدام</a> • <a href="/sites/store/tatbeqaty.apk" target="_blank" rel="noopener">⬇ تنزيل التطبيق</a></footer>';
   v.innerHTML = html;
 
   var inp = document.getElementById('q');
@@ -1326,6 +1338,36 @@ function pubSubmit(){
   }
 }
 
+/* ---------- المجتمع: طلبات واقتراحات ---------- */
+function listRequests(cb){
+  xhr('GET', FS + '/requests?pageSize=60&key=' + FB.apiKey, null, null, function(st, d){
+    var out = [];
+    if (st === 200 && d && d.documents){ for (var i=0;i<d.documents.length;i++) out.push(docToObj(d[i])); }
+    out.sort(function(a,b){ return Number(b.votes||0)-Number(a.votes||0) || (b.createdAt||'').localeCompare(a.createdAt||''); });
+    cb(out);
+  });
+}
+function addRequest(title, note, cb){
+  var s = session(); if (!s){ cb('لازم تسجل دخول'); return; }
+  var doc = {title:title, note:note||'', userId:s.uid, userName:(s.name||s.email||''), votes:0, status:'open', createdAt:new Date().toISOString()};
+  var id = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2,5);
+  xhr('PATCH', FS + '/requests/' + id + '?key=' + FB.apiKey, {fields:fsFields(doc)}, s.token, function(st){ cb(st===200 ? null : 'فشل الإرسال'); });
+}
+function voteRequest(id, cb){
+  var s = session(); if (!s){ cb('لازم تسجل دخول'); return; }
+  xhr('GET', FS + '/requests/' + id + '?key=' + FB.apiKey, null, null, function(st, d){
+    if (st !== 200 || !d || !d.fields){ cb('مش قادر أقرأ الطلب'); return; }
+    var cur = Number(docToObj(d).votes||0) + 1;
+    xhr('PATCH', FS + '/requests/' + id + '?updateMask.fieldPaths=votes&key=' + FB.apiKey, {fields:fsFields({votes:cur})}, s.token, function(st2){ cb(st2===200?null:'فشل'); });
+  });
+}
+function addSuggestion(name, link, note, cb){
+  var s = session(); if (!s){ cb('لازم تسجل دخول'); return; }
+  var doc = {name:name, link:link||'', note:note||'', userId:s.uid, userName:(s.name||s.email||''), status:'new', createdAt:new Date().toISOString()};
+  var id = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2,5);
+  xhr('PATCH', FS + '/suggestions/' + id + '?key=' + FB.apiKey, {fields:fsFields(doc)}, s.token, function(st){ cb(st===200 ? null : 'فشل الإرسال'); });
+}
+
 /* ---------- QR والمشاركة ---------- */
 function appUrl(id){ return location.origin + location.pathname + '#/app/' + encodeURIComponent(id); }
 function storeUrl(){ return location.origin + location.pathname; }
@@ -1402,6 +1444,141 @@ function renderCompare(){
   translateDom(v);
 }
 function PLATNAMEX(p){ return PLATNAME[p||'android'] || 'أندرويد'; }
+
+/* ---------- المجتمع ---------- */
+function renderCommunity(){
+  var v = document.getElementById('view'); var s = session();
+  v.innerHTML = '<div class="panel"><h4>مجتمع تطبيقاتي</h4>'+
+    '<div class="hint">اطلب تطبيق مش موجود، أو رشّح تطبيق شوفته بره وعايزه في المتجر.</div>'+
+    '<div class="row2" style="margin-top:10px">'+
+      '<div class="field"><label>اطلب تطبيق</label><input id="rq_title" type="text" placeholder="اسم التطبيق أو فكرته"></div>'+
+      '<div class="field"><label>تفاصيل (اختياري)</label><input id="rq_note" type="text" placeholder="ليه محتاجه؟"></div>'+
+    '</div>'+
+    '<button class="btn primary" id="rq_add">ابعت الطلب</button>'+
+    '<div class="msg" id="rq_m"></div></div>'+
+  '<div class="panel"><h4>طلبات المستخدمين</h4><div id="rqList"><div class="hint">بنحمّل…</div></div></div>'+
+  '<div class="panel"><h4>رشّح تطبيق موجود بره</h4>'+
+    '<div class="field"><label>اسم التطبيق</label><input id="sg_name" type="text"></div>'+
+    '<div class="field"><label>لينك التطبيق</label><input id="sg_link" type="url" style="direction:ltr" placeholder="https://"></div>'+
+    '<div class="field"><label>ملاحظة</label><input id="sg_note" type="text"></div>'+
+    '<button class="btn ghost" id="sg_add">ابعت الاقتراح</button>'+
+    '<div class="msg" id="sg_m"></div>'+
+    '<div class="hint" style="margin-top:8px">الاقتراحات بتروح للإدارة، ومش بتظهر للناس.</div></div>';
+
+  function draw(){
+    listRequests(function(list){
+      var box = document.getElementById('rqList'); if (!box) return;
+      if (!list.length){ box.innerHTML = '<div class="hint">مفيش طلبات لسه — كن أول واحد.</div>'; return; }
+      box.innerHTML = list.map(function(r){
+        return '<div class="devrow"><div style="flex:1;min-width:0"><b style="font-size:13.5px">'+esc(r.title)+'</b>'+
+          (r.note ? '<div class="hint">'+esc(r.note)+'</div>' : '')+
+          '<div class="hint">'+esc(r.userName||'')+' • '+Number(r.votes||0)+' تأييد</div></div>'+
+          '<button class="mini" data-vote="'+esc(r.id)+'">👍 أيّد</button></div>';
+      }).join('');
+      box.onclick = function(e){
+        var t = e.target; var id = t.getAttribute && t.getAttribute('data-vote');
+        if (!id) return;
+        voteRequest(id, function(err){ toast(err || 'اتسجل تأييدك'); draw(); });
+      };
+    });
+  }
+  draw();
+  var ra = document.getElementById('rq_add');
+  if (ra) ra.onclick = function(){
+    var t = (document.getElementById('rq_title').value||'').trim();
+    if (!t){ showMsg('rq_m','اكتب اسم التطبيق','err'); return; }
+    addRequest(t, (document.getElementById('rq_note').value||'').trim(), function(err){
+      if (err){ showMsg('rq_m', err, 'err'); return; }
+      showMsg('rq_m','اتسجل طلبك ✅','ok'); document.getElementById('rq_title').value=''; draw();
+    });
+  };
+  var sa = document.getElementById('sg_add');
+  if (sa) sa.onclick = function(){
+    var n = (document.getElementById('sg_name').value||'').trim();
+    if (!n){ showMsg('sg_m','اكتب اسم التطبيق','err'); return; }
+    addSuggestion(n, (document.getElementById('sg_link').value||'').trim(), (document.getElementById('sg_note').value||'').trim(), function(err){
+      if (err){ showMsg('sg_m', err, 'err'); return; }
+      showMsg('sg_m','وصل اقتراحك للإدارة ✅','ok');
+      document.getElementById('sg_name').value=''; document.getElementById('sg_link').value=''; document.getElementById('sg_note').value='';
+    });
+  };
+  translateDom(v);
+}
+
+/* ---------- النقاط والشارات ---------- */
+function myPoints(){
+  var dl = 0;
+  try{ dl = Object.keys(JSON.parse(localStorage.getItem('tbq.dl')||'{}')).length; } catch(e){}
+  var s = session();
+  var ref = 0;
+  try{ ref = Number(localStorage.getItem('tbq.invites.'+((s&&s.uid)||'anon'))||0); } catch(e){}
+  var pts = dl*5 + ref*20;
+  return {points:pts, downloads:dl, invites:ref};
+}
+function renderRewards(){
+  var v = document.getElementById('view'); var s = session();
+  var st = myPoints();
+  var badges = [
+    {id:'first', label:'أول تحميل', icon:'🎯', need:1, have:st.downloads, hint:'نزّل أول تطبيق'},
+    {id:'five', label:'مستكشف', icon:'🧭', need:5, have:st.downloads, hint:'نزّل ٥ تطبيقات'},
+    {id:'ten', label:'جامع التطبيقات', icon:'📦', need:10, have:st.downloads, hint:'نزّل ١٠ تطبيقات'},
+    {id:'invite1', label:'داعي الأصدقاء', icon:'🤝', need:1, have:st.invites, hint:'ادعي صاحبك للمتجر'},
+    {id:'invite3', label:'سفير المتجر', icon:'👑', need:3, have:st.invites, hint:'ادعي ٣ من أصحابك'}
+  ];
+  var link = s ? (storeUrl() + '?ref=' + encodeURIComponent(s.uid)) : storeUrl();
+  v.innerHTML = '<div class="panel"><h4>نقاطي وشاراتي</h4>'+
+      '<div style="font-size:26px;font-weight:900;margin:6px 0">'+st.points+' نقطة</div>'+
+      '<div class="hint">٥ نقاط عن كل تطبيق تنزّله، و٢٠ نقطة عن كل صاحب تدعوه.</div>'+
+      '<div class="badges">'+badges.map(function(b){
+        var on = b.have >= b.need;
+        return '<div class="badge'+(on?' on':'')+'"><span>'+b.icon+'</span><b>'+esc(b.label)+'</b><small>'+esc(b.hint)+'</small></div>';
+      }).join('')+'</div></div>'+
+    '<div class="panel"><h4>ادعي أصحابك</h4>'+
+      '<div class="hint">ابعت اللينك ده، وكل صاحب يدخل منه بيتحسبلك.</div>'+
+      '<div class="field"><input id="inviteLink" type="text" value="'+esc(link)+'" readonly style="direction:ltr"></div>'+
+      shareRow(link, 'تطبيقاتي | TATBEQATY 📱 — متجر تطبيقات مجاني')+
+      (s ? '<button class="btn ghost small" id="inviteDone" style="margin-top:10px">صاحبي دخل من اللينك</button>' : '<div class="hint">سجل دخول عشان اللينك يتحسبلك.</div>')+
+    '</div>';
+  bindCopy(v);
+  var d = document.getElementById('inviteDone');
+  if (d) d.onclick = function(){
+    var k = 'tbq.invites.' + (s.uid||'anon');
+    var n = Number(localStorage.getItem(k)||0) + 1;
+    try{ localStorage.setItem(k, String(n)); }catch(e){}
+    toast('اتحسبلك صاحب جديد ✅'); renderRewards();
+  };
+  translateDom(v);
+}
+
+/* ---------- إحصائيات عامة ---------- */
+function renderStats(){
+  var v = document.getElementById('view');
+  var apps = state.apps || [];
+  var dl = 0, views = 0, rates = 0, devs = {};
+  for (var i=0;i<apps.length;i++){
+    dl += Number(apps[i].downloads||0); views += Number(apps[i].views||0);
+    rates += Number(apps[i].ratingCount||0);
+    if (apps[i].developerId) devs[apps[i].developerId] = 1;
+  }
+  var cats = {};
+  for (var j=0;j<apps.length;j++){ var c = apps[j].category||''; if (c) cats[c] = (cats[c]||0)+1; }
+  var catRows = Object.keys(cats).sort(function(a,b){ return cats[b]-cats[a]; }).map(function(k){
+    return '<div class="devrow"><div style="flex:1">'+esc(CATNAME[k]||k)+'</div><b>'+cats[k]+'</b></div>';
+  }).join('');
+  v.innerHTML = '<div class="panel"><h4>إحصائيات المتجر</h4>'+
+      '<div class="statgrid">'+
+        '<div><b>'+apps.length+'</b><span>تطبيق منشور</span></div>'+
+        '<div><b>'+Object.keys(devs).length+'</b><span>مطوّر</span></div>'+
+        '<div><b>'+dl+'</b><span>تحميل</span></div>'+
+        '<div><b>'+views+'</b><span>مشاهدة</span></div>'+
+        '<div><b>'+rates+'</b><span>تقييم</span></div>'+
+        '<div><b>'+Object.keys(cats).length+'</b><span>تصنيف</span></div>'+
+      '</div></div>'+
+    (catRows ? '<div class="panel"><h4>التطبيقات حسب التصنيف</h4>'+catRows+'</div>' : '')+
+    '<div class="panel"><h4>شارك المتجر</h4>'+shareRow(storeUrl(), 'تطبيقاتي | TATBEQATY 📱')+'</div>';
+  bindCopy(v);
+  translateDom(v);
+}
 
 /* ---------- لوحة المطور ---------- */
 function renderMyApps(){
@@ -2253,6 +2430,9 @@ function route(){
   else if (/^#\/mine/.test(h)) renderMine();
   else if (/^#\/myapps/.test(h)) renderMyApps();
   else if (/^#\/compare/.test(h)) renderCompare();
+  else if (/^#\/community/.test(h)) renderCommunity();
+  else if (/^#\/rewards/.test(h)) renderRewards();
+  else if (/^#\/stats/.test(h)) renderStats();
   else if (/^#\/edit\//.test(h)) renderEdit(decodeURIComponent(h.replace(/^#\/edit\//,'')));
   else if (/^#\/dev\//.test(h)) renderDev(decodeURIComponent(h.replace(/^#\/dev\//,'')));
   else if (/^#\/profile/.test(h)) renderProfile();
@@ -2268,6 +2448,7 @@ function route(){
   window.scrollTo(0,0);
 }
 window.addEventListener('hashchange', route);
+(function(){ try{ var m = location.search.match(/[?&]ref=([^&]+)/); if (m){ localStorage.setItem('tbq.ref', decodeURIComponent(m[1])); } }catch(e){} })();
 (function(){ var s = getSession(); if (s && s.refreshToken){ refreshSession(function(){}); } })();
 refreshAuthSlot();
 route();
