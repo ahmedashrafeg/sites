@@ -118,7 +118,7 @@ footer a{color:var(--dim);font-weight:700}
       </svg>
       <div><h1>تطبيقاتي | TATBEQATY 📱</h1><span>متجر تطبيقات وألعاب مجاني</span></div>
     </a>
-    <div class="top-actions" id="authSlot"></div>
+    <div class="top-actions"><button class="iconbtn" id="langBtn" title="العربية / English">EN</button><span id="authSlot"></span></div>
   </div>
 </header>
 
@@ -154,6 +154,81 @@ function getSession(){ try{ return JSON.parse(localStorage.getItem('tbq.session'
 function clearSession(){ try{ localStorage.removeItem('tbq.session'); }catch(e){} }
 function session(){ return getSession(); }
 function isAdminUser(){ var s = session(); return !!s && s.uid === ADMIN_UID; }
+
+/* ---------- اللغة (عربي / إنجليزي) ---------- */
+var LANG = (function(){ try { return localStorage.getItem('tbq.lang') || 'ar'; } catch(e){ return 'ar'; } })();
+var DICT = {
+  'متجر تطبيقات وألعاب مجاني':'Free apps & games store',
+  'دخول':'Sign in','خروج':'Sign out','مكتبتي':'My library','لوحة المراجعة':'Review panel','تطبيقي':'My apps',
+  'انشر تطبيقك':'Publish your app','تطبيقاتي':'Tatbeqaty',
+  'متجر تطبيقات وألعاب أندرويد مجاني. ارفع تطبيقك، وهو بيتراجع قبل النشر — مجانًا بالكامل.':'A free Android apps & games store. Upload your app and it gets reviewed before publishing — completely free.',
+  'مجاني • مراجعة خلال ٣ أيام • تحميل مباشر APK':'Free • Reviewed within 3 days • Direct APK download',
+  'ابحث عن تطبيق أو لعبة...':'Search apps and games...',
+  'الكل':'All','ألعاب':'Games','أدوات':'Tools','إسلاميات':'Islamic','تعليم':'Education',
+  'كل التطبيقات':'All apps','نتيجة البحث':'Search results',
+  'لسه مفيش تطبيقات منشورة':'No published apps yet',
+  'كن أول واحد ينشر تطبيقك على المتجر.':'Be the first to publish your app on the store.',
+  'انشر تطبيقك الآن':'Publish your app now',
+  'بنحمّل التطبيقات…':'Loading apps…',
+  'عن المتجر':'About','ثبّت التطبيق':'Install the app',
+  'تسجيل الدخول':'Sign in','الإيميل':'Email','كلمة السر':'Password',
+  'حساب جديد':'Create account','أو':'or',
+  'الاسم':'Name','إنشاء الحساب':'Create my account','عندي حساب بالفعل':'I already have an account',
+  '٦ حروف أو أكتر':'6 characters or more','كمّل البيانات':'Fill in the fields',
+  'لازم يكون عندك حساب عشان تنشر تطبيق.':'You need an account to publish an app.',
+  'اعمل حساب جديد':'Create an account','عندي حساب — دخول':'I have an account — sign in',
+  'اسم التطبيق *':'App name *','وصف قصير':'Short description','سطر واحد يوصف التطبيق':'One line about your app',
+  'الوصف الكامل *':'Full description *','التصنيف *':'Category *','رقم الإصدار *':'Version *',
+  'اسم الحزمة (package)':'Package name','لينك ملف APK *':'APK file link *',
+  'حجم الملف (ميجا)':'File size (MB)','لينك الأيقونة':'Icon link',
+  'إرسال للمراجعة':'Submit for review',
+  'ثبّت التطبيق على هاتفك':'Install the app on your phone',
+  'خطوات التثبيت':'Install steps',
+  'الوصف':'Description','التفاصيل':'Details','التقييمات':'Reviews','المميزات':'Features',
+  'التصنيف':'Category','النسخة':'Version','الحجم':'Size','المطوّر':'Developer',
+  'تحميل APK':'Download APK','إزاي تثبت الملف؟':'How to install the file?',
+  'قيّم التطبيق':'Rate this app','اكتب تعليقك (اختياري)':'Your comment (optional)','إرسال التقييم':'Submit rating',
+  'سجل دخول عشان تقيّم التطبيق.':'Sign in to rate this app.',
+  'مفيش تقييمات لسه — كن أول واحد يقيّم.':'No reviews yet — be the first.',
+  'التطبيق مش موجود':'App not found','رجوع للمتجر':'Back to store','رجوع':'Back',
+  'المفضلة':'Favorites','سجل التحميلات':'Download history',
+  'مفيش تطبيقات في المفضلة.':'No favorites yet.','مفيش تحميلات لسه.':'No downloads yet.',
+  'سجل دخول عشان تشوف المفضلة وسجل التحميلات.':'Sign in to see your favorites and downloads.',
+  'مفيش طلبات في الانتظار':'No pending requests','بنحمّل الطلبات…':'Loading requests…',
+  'نشر':'Publish','رفض':'Reject','الصفحة دي للإدارة بس.':'Admins only.',
+  'فيه تحديث متاح':'Update available'
+};
+function t(s){
+  if (LANG !== 'en') return s;
+  var k = (s||'').trim();
+  return DICT[k] !== undefined ? DICT[k] : s;
+}
+function translateDom(root){
+  if (LANG !== 'en' || !root) return;
+  var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);
+  var nodes = [];
+  while (walker.nextNode()){ nodes.push(walker.currentNode); }
+  for (var i=0;i<nodes.length;i++){
+    var n = nodes[i];
+    var raw = n.nodeValue;
+    if (!raw || !raw.trim()) continue;
+    var lead = raw.match(/^\s*/)[0], trail = raw.match(/\s*$/)[0];
+    var key = raw.trim();
+    if (DICT[key] !== undefined) n.nodeValue = lead + DICT[key] + trail;
+  }
+  var els = root.querySelectorAll ? root.querySelectorAll('[placeholder],[title]') : [];
+  for (var j=0;j<els.length;j++){
+    var ph = els[j].getAttribute('placeholder');
+    if (ph && DICT[ph.trim()]) els[j].setAttribute('placeholder', DICT[ph.trim()]);
+    var ti = els[j].getAttribute('title');
+    if (ti && DICT[ti.trim()]) els[j].setAttribute('title', DICT[ti.trim()]);
+  }
+}
+function setLang(l){
+  LANG = l;
+  try { localStorage.setItem('tbq.lang', l); } catch(e){}
+  route();
+}
 
 /* ---------- أدوات ---------- */
 function esc(s){ return (s||'').toString().replace(/[&<>"']/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
@@ -427,7 +502,21 @@ function renderApp(id){
       '<li>ارجع واضغط <b>تثبيت</b>.</li></ol></div>';
 
   var dl = document.getElementById('dlBtn');
-  if (dl) dl.onclick = function(){ logDownload(app.id); };
+  if (dl) dl.onclick = function(){
+    logDownload(app.id);
+    try { var v = JSON.parse(localStorage.getItem('tbq.dlver')||'{}'); v[app.id] = app.version||''; localStorage.setItem('tbq.dlver', JSON.stringify(v)); } catch(e){}
+  };
+  try {
+    var dv = JSON.parse(localStorage.getItem('tbq.dlver')||'{}');
+    if (dv[app.id] && app.version && dv[app.id] !== app.version){
+      var badge = document.createElement('div');
+      badge.className = 'msg ok';
+      badge.style.display = 'block';
+      badge.textContent = 'فيه تحديث متاح: النسخة ' + app.version + ' (اللي عندك ' + dv[app.id] + ')';
+      var anchorEl = document.getElementById('dlBtn');
+      if (anchorEl && anchorEl.parentNode) anchorEl.parentNode.insertBefore(badge, anchorEl.nextSibling);
+    }
+  } catch(e){}
 
   var favBtn = document.getElementById('favBtn');
   if (favBtn){
@@ -627,14 +716,48 @@ function renderInstall(){
 
 function renderAbout(){
   var v = document.getElementById('view');
-  v.innerHTML = '<div class="panel"><h4>عن المتجر</h4>'+
-    '<p>تطبيقاتي | TATBEQATY 📱 متجر تطبيقات وألعاب أندرويد مجاني. أي مطور يقدر يرفع تطبيقه، وكل تطبيق بيتراجع قبل النشر (٣ أيام كحد أقصى).</p>'+
-    '<p>مفيش رسوم ومفيش اشتراكات. التحميل مباشر بصيغة APK.</p>'+
-    '<p>المراجعة والموافقة: إدارة المتجر. لو عندك استفسار عن تطبيق مرفوض أو بلاغ، استخدم صفحة «انشر تطبيقك» أو تواصل مع الإدارة.</p></div>'+
-    '<div class="panel"><h4>سياسة النشر</h4><ul style="margin:0;padding-inline-start:18px;color:var(--dim);font-size:13.5px;line-height:2">'+
-    '<li>ممنوع أي تطبيق مقرصن أو مش ملك المطور.</li>'+
-    '<li>ممنوع طلب صلاحيات مش مبررة.</li>'+
-    '<li>أي تطبيق بيتجاوز السياسة بيتم رفضه أو حذفه.</li></ul></div>';
+  var en = (LANG === 'en');
+  var about = en
+    ? '<div class="panel"><h4>About the store</h4>'+
+      '<p>Tatbeqaty is a free Android apps and games store. Any developer can publish an app, and every app is reviewed before publishing (3 days at most).</p>'+
+      '<p>No fees and no subscriptions. Downloads are direct APK files.</p>'+
+      '<p>Review and approval: store administration. For a rejected app or a report, use the “Publish your app” page or contact the administration.</p></div>'
+    : '<div class="panel"><h4>عن المتجر</h4>'+
+      '<p>تطبيقاتي | TATBEQATY 📱 متجر تطبيقات وألعاب أندرويد مجاني. أي مطور يقدر يرفع تطبيقه، وكل تطبيق بيتراجع قبل النشر (٣ أيام كحد أقصى).</p>'+
+      '<p>مفيش رسوم ومفيش اشتراكات. التحميل مباشر بصيغة APK.</p>'+
+      '<p>المراجعة والموافقة: إدارة المتجر. لو عندك استفسار عن تطبيق مرفوض أو بلاغ، استخدم صفحة «انشر تطبيقك» أو تواصل مع الإدارة.</p></div>';
+
+  var terms = en
+    ? '<div class="panel"><h4>Publishing policy</h4><ul style="margin:0;padding-inline-start:18px;color:var(--dim);font-size:13.5px;line-height:2">'+
+      '<li>No pirated apps, and the app must belong to the developer who submits it.</li>'+
+      '<li>No unnecessary or unexplained permissions.</li>'+
+      '<li>Apps that break these rules are rejected or removed.</li>'+
+      '<li>The store may reject any app for security reasons, and the developer is told why.</li></ul></div>'+
+      '<div class="panel"><h4>Privacy policy</h4><p style="font-size:13.5px">'+
+      'We store the account data you give us: email, display name, and the apps you submit, rate, favourite or download. '+
+      'We do not sell or share it with advertisers. Downloads are logged to show your own history and to count app downloads. '+
+      'Signing in uses Firebase Authentication (Google). Data is kept on Google Firebase servers. '+
+      'You can ask for your account and data to be deleted at any time through the store administration, and we remove them.</p></div>'+
+      '<div class="panel"><h4>Terms &amp; conditions</h4><p style="font-size:13.5px">'+
+      'Using the store means you agree to install apps at your own discretion, and that apps are provided by their developers. '+
+      'The store reviews apps but cannot guarantee their behaviour on your device. Installing apps from outside Google Play requires allowing installation from unknown sources on your phone. '+
+      'The store is free and may change or stop at any time. Abusing the store, uploading harmful files, or impersonating another developer leads to account removal.</p></div>'
+    : '<div class="panel"><h4>سياسة النشر</h4><ul style="margin:0;padding-inline-start:18px;color:var(--dim);font-size:13.5px;line-height:2">'+
+      '<li>ممنوع أي تطبيق مقرصن أو مش ملك المطور اللي بيرفعه.</li>'+
+      '<li>ممنوع طلب صلاحيات مش مبررة.</li>'+
+      '<li>أي تطبيق بيتجاوز السياسة بيتم رفضه أو حذفه.</li>'+
+      '<li>للمتجر الحق يرفض أي تطبيق لأسباب أمنية، والمطور بيوصله السبب.</li></ul></div>'+
+      '<div class="panel"><h4>سياسة الخصوصية</h4><p style="font-size:13.5px">'+
+      'بنحفظ بيانات حسابك اللي بتدّيها: الإيميل، الاسم الظاهر، والتطبيقات اللي بترفعها أو تقيّمها أو تحطها في المفضلة أو تنزّلها. '+
+      'مش بنبيعها ولا بنشاركها مع معلنين. التحميلات بتتسجل عشان تشوف سجلك وعشان نحسب عدد تحميلات كل تطبيق. '+
+      'تسجيل الدخول بيتم عن طريق Firebase Authentication من جوجل، والبيانات محفوظة على سيرفرات Google Firebase. '+
+      'تقدر تطلب حذف حسابك وبياناتك في أي وقت عن طريق إدارة المتجر، وبنحذفها.</p></div>'+
+      '<div class="panel"><h4>الشروط والأحكام</h4><p style="font-size:13.5px">'+
+      'استخدامك للمتجر معناه إنك موافق إنك بتثبت التطبيقات على مسؤوليتك، وإن كل تطبيق مسؤولية المطور اللي عمله. '+
+      'المتجر بيراجع التطبيقات بس مش بيقدر يضمن سلوكها على جهازك. تثبيت تطبيقات من بره جوجل بلاي محتاج السماح بالتثبيت من مصدر غير معروف على تليفونك. '+
+      'المتجر مجاني وممكن يتغير أو يقف في أي وقت. إساءة استخدام المتجر أو رفع ملفات ضارة أو انتحال شخصية مطور تاني بيؤدي لحذف الحساب.</p></div>';
+
+  v.innerHTML = about + terms;
 }
 
 function renderAdmin(){
@@ -685,6 +808,10 @@ function route(){
   else if (/^#\/mine/.test(h)) renderMine();
   else renderHome();
   refreshAuthSlot();
+  translateDom(document.getElementById('view'));
+  translateDom(document.querySelector('header.top'));
+  var lb = document.getElementById('langBtn');
+  if (lb){ lb.textContent = (LANG === 'en' ? 'ع' : 'EN'); lb.onclick = function(){ setLang(LANG === 'en' ? 'ar' : 'en'); }; }
   window.scrollTo(0,0);
 }
 window.addEventListener('hashchange', route);
