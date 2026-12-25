@@ -282,6 +282,67 @@ function uploadFile(file, path, cb){
   x.send(file);
 }
 
+/* ---------- المفضلة والتحميلات والتقييمات ---------- */
+function favId(uid, appId){ return uid + '_' + appId; }
+
+function isFavorite(appId, cb){
+  var s = session(); if (!s){ cb(false); return; }
+  xhr('GET', FS+'/favorites/'+favId(s.uid, appId)+'?key='+FB.apiKey, null, s.token, function(st){ cb(st === 200); });
+}
+function toggleFavorite(appId, on, cb){
+  var s = session(); if (!s){ toast('سجل دخول الأول'); location.hash='#/login'; return; }
+  var id = favId(s.uid, appId);
+  if (on){
+    xhr('PATCH', FS+'/favorites/'+id+'?key='+FB.apiKey, {fields:fsFields({userId:s.uid, appId:appId, createdAt:new Date().toISOString()})}, s.token, function(st){ cb(st===200); });
+  } else {
+    xhr('DELETE', FS+'/favorites/'+id+'?key='+FB.apiKey, null, s.token, function(st){ cb(st===200||st===404); });
+  }
+}
+function listFavorites(cb){
+  var s = session(); if (!s){ cb([]); return; }
+  var q = {structuredQuery:{from:[{collectionId:'favorites'}], where:{fieldFilter:{field:{fieldPath:'userId'}, op:'EQUAL', value:{stringValue:s.uid}}}, limit:100}};
+  xhr('POST', FS+':runQuery?key='+FB.apiKey, q, s.token, function(st, d){
+    if (st !== 200 || !d){ cb([]); return; }
+    var out=[]; for (var i=0;i<d.length;i++){ if (d[i].document) out.push(fsParse(d[i].document.fields).appId); }
+    cb(out);
+  });
+}
+function logDownload(appId){
+  var s = session();
+  var id = (s ? s.uid : 'anon') + '_' + appId + '_' + Date.now();
+  var body = {fields:fsFields({appId:appId, userId:(s?s.uid:'anon'), createdAt:new Date().toISOString()})};
+  if (s){ xhr('PATCH', FS+'/downloads/'+id+'?key='+FB.apiKey, body, s.token, function(){}); }
+  try{
+    var hist = JSON.parse(localStorage.getItem('tbq.dl')||'{}');
+    hist[appId] = new Date().toISOString();
+    localStorage.setItem('tbq.dl', JSON.stringify(hist));
+  }catch(e){}
+}
+function listDownloads(cb){
+  var s = session(); if (!s){ cb([]); return; }
+  var q = {structuredQuery:{from:[{collectionId:'downloads'}], where:{fieldFilter:{field:{fieldPath:'userId'}, op:'EQUAL', value:{stringValue:s.uid}}}, limit:100}};
+  xhr('POST', FS+':runQuery?key='+FB.apiKey, q, s.token, function(st, d){
+    if (st !== 200 || !d){ cb([]); return; }
+    var out=[]; for (var i=0;i<d.length;i++){ if (d[i].document) out.push(fsParse(d[i].document.fields)); }
+    cb(out);
+  });
+}
+function listReviews(appId, cb){
+  var q = {structuredQuery:{from:[{collectionId:'reviews'}], where:{fieldFilter:{field:{fieldPath:'appId'}, op:'EQUAL', value:{stringValue:appId}}}, limit:50}};
+  xhr('POST', FS+':runQuery?key='+FB.apiKey, q, null, function(st, d){
+    if (st !== 200 || !d){ cb([]); return; }
+    var out=[]; for (var i=0;i<d.length;i++){ if (d[i].document) out.push(docToObj(d[i].document)); }
+    cb(out);
+  });
+}
+function submitReview(appId, rating, comment, cb){
+  var s = session(); if (!s){ cb('سجل دخول الأول'); return; }
+  var id = s.uid + '_' + appId;
+  var body = {fields:fsFields({appId:appId, userId:s.uid, userName:(s.name||s.email||'مستخدم'), rating:Number(rating), comment:comment||'', createdAt:new Date().toISOString()})};
+  xhr('PATCH', FS+'/apps/'+appId+'/reviews/'+id+'?key='+FB.apiKey, body, s.token, function(st){ cb(st===200 ? null : 'التقييم فشل ('+st+')'); });
+}
+function stars(n){ var out=''; for (var i=1;i<=5;i++){ out += (i<=n ? '★' : '☆'); } return out; }
+
 /* ---------- الصفحات ---------- */
 var state = {q:'', cat:'all', apps:null, loading:true};
 
@@ -342,19 +403,111 @@ function renderApp(id){
   var v = document.getElementById('view');
   var app = null, apps = state.apps || [];
   for (var i=0;i<apps.length;i++){ if (apps[i].id === id) app = apps[i]; }
-  if (!app){ v.innerHTML = '<a class="back" href="#/">→ رجوع</a><div class="empty"><div class="big">🤔</div><b>التطبيق مش موجود</b></div>'; return; }
+  if (!app){ v.innerHTML = '<div style="padding:12px 0"><a class="btn ghost small" href="#/">→ رجوع</a></div><div class="empty"><div class="big">🤔</div><b>التطبيق مش موجود</b></div>'; return; }
+  var mine = session();
   v.innerHTML = '<div style="padding:12px 0"><a class="btn ghost small" href="#/">→ رجوع للمتجر</a></div>'+
     '<div class="panel" style="display:flex;gap:14px;align-items:center">'+
-      iconHTML(app)+'<div><h4 style="margin:0;font-size:20px">'+esc(app.name)+'</h4><div style="color:var(--dim2);font-size:12.5px">'+esc(app.tagline||'')+'</div></div>'+
+      iconHTML(app)+'<div style="flex:1;min-width:0"><h4 style="margin:0;font-size:20px">'+esc(app.name)+'</h4><div style="color:var(--dim2);font-size:12.5px">'+esc(app.tagline||'')+'</div></div>'+
+      '<button class="iconbtn" id="favBtn" style="font-size:18px">♡</button>'+
     '</div>'+
-    '<a class="btn primary" href="'+esc(app.apkUrl||'#')+'" target="_blank" rel="noopener">⬇ تحميل APK — '+fmtSize(app.sizeBytes)+'</a>'+
+    '<a class="btn primary" id="dlBtn" href="'+esc(app.apkUrl||'#')+'" target="_blank" rel="noopener">⬇ تحميل APK — '+fmtSize(app.sizeBytes)+'</a>'+
     '<div class="panel"><h4>الوصف</h4><p>'+esc(app.description||'')+'</p></div>'+
     '<div class="panel"><h4>التفاصيل</h4><p>التصنيف: '+esc(CATNAME[app.category]||'')+' • النسخة: '+esc(app.version||'')+' • الحجم: '+fmtSize(app.sizeBytes)+' • المطوّر: '+esc(app.developerName||'—')+'</p></div>'+
+    '<div class="panel"><h4>التقييمات</h4><div id="revs"><div class="hint">بنحمّل التقييمات…</div></div>'+
+      (mine ? '<div style="margin-top:12px;border-top:1px solid var(--line);padding-top:12px">'+
+        '<div class="field"><label>قيّم التطبيق</label><div id="rateRow" style="font-size:26px;letter-spacing:6px;cursor:pointer;color:#fbbf24">☆☆☆☆☆</div></div>'+
+        '<div class="field"><textarea id="revText" placeholder="اكتب تعليقك (اختياري)"></textarea></div>'+
+        '<button class="btn ghost small" id="revBtn">إرسال التقييم</button></div>'
+        : '<div class="hint" style="margin-top:10px">سجل دخول عشان تقيّم التطبيق.</div>')+
+    '</div>'+
     '<div class="panel"><h4>إزاي تثبت الملف؟</h4><ol class="steps">'+
       '<li>اضغط «تحميل APK» واستنى الملف ينزل.</li>'+
       '<li>افتح الملف من إشعار التحميل.</li>'+
       '<li>لو ظهرت رسالة «مصدر غير معروف» اضغط <b>الإعدادات</b> واسمح للمتصفح.</li>'+
       '<li>ارجع واضغط <b>تثبيت</b>.</li></ol></div>';
+
+  var dl = document.getElementById('dlBtn');
+  if (dl) dl.onclick = function(){ logDownload(app.id); };
+
+  var favBtn = document.getElementById('favBtn');
+  if (favBtn){
+    isFavorite(app.id, function(on){
+      favBtn.textContent = on ? '♥' : '♡';
+      favBtn.style.color = on ? '#f87171' : '';
+      favBtn.onclick = function(){
+        var now = favBtn.textContent === '♥';
+        toggleFavorite(app.id, !now, function(ok){
+          if (!ok){ toast('مقدرناش نحفظ المفضلة'); return; }
+          favBtn.textContent = now ? '♡' : '♥';
+          favBtn.style.color = now ? '' : '#f87171';
+          toast(now ? 'اتشال من المفضلة' : 'اتضاف للمفضلة');
+        });
+      };
+    });
+  }
+
+  listReviews(app.id, function(list){
+    var box = document.getElementById('revs'); if (!box) return;
+    if (!list.length){ box.innerHTML = '<div class="hint">مفيش تقييمات لسه — كن أول واحد يقيّم.</div>'; return; }
+    var sum=0; for (var i=0;i<list.length;i++){ sum += Number(list[i].rating||0); }
+    var avg = Math.round(sum/list.length);
+    box.innerHTML = '<div style="font-size:20px;color:#fbbf24;margin-bottom:8px">'+stars(avg)+' <span style="color:var(--dim2);font-size:12px">('+list.length+' تقييم)</span></div>'+
+      list.map(function(r){
+        return '<div style="border-top:1px solid var(--line);padding:8px 0"><b style="font-size:13px">'+esc(r.userName||'مستخدم')+'</b> <span style="color:#fbbf24">'+stars(Number(r.rating||0))+'</span>'+
+          (r.comment ? '<div style="font-size:13px;color:var(--dim)">'+esc(r.comment)+'</div>' : '')+'</div>';
+      }).join('');
+  });
+
+  var rateRow = document.getElementById('rateRow');
+  if (rateRow){
+    var picked = 0;
+    var paint = function(n){ rateRow.textContent = stars(n); };
+    rateRow.onclick = function(e){
+      var r = rateRow.getBoundingClientRect();
+      var x = (e.clientX - r.left) / (r.width/5);
+      picked = Math.max(1, Math.min(5, Math.ceil(6 - x)));
+      paint(picked);
+    };
+    document.getElementById('revBtn').onclick = function(){
+      if (!picked){ toast('اختار عدد النجوم الأول'); return; }
+      var c = document.getElementById('revText').value.trim();
+      submitReview(app.id, picked, c, function(err){
+        if (err){ toast(err); return; }
+        toast('تم إرسال تقييمك');
+        renderApp(app.id);
+      });
+    };
+  }
+}
+
+function renderMine(){
+  var v = document.getElementById('view');
+  var s = session();
+  if (!s){ v.innerHTML = '<div class="panel"><h4>مكتبتي</h4><p>سجل دخول عشان تشوف المفضلة وسجل التحميلات.</p><a class="btn primary" href="#/login">دخول</a></div>'; return; }
+  v.innerHTML = '<div class="panel"><h4>المفضلة</h4><div id="favs"><div class="hint">بنحمّل…</div></div></div>'+
+                '<div class="panel"><h4>سجل التحميلات</h4><div id="dls"><div class="hint">بنحمّل…</div></div></div>';
+  var apps = state.apps || [];
+  var byId = {}; for (var i=0;i<apps.length;i++){ byId[apps[i].id]=apps[i]; }
+  listFavorites(function(ids){
+    var box = document.getElementById('favs');
+    if (!ids.length){ box.innerHTML = '<div class="hint">مفيش تطبيقات في المفضلة.</div>'; return; }
+    box.innerHTML = ids.map(function(id){
+      var a = byId[id];
+      return '<div style="padding:6px 0;border-bottom:1px solid var(--line)">'+ (a ? '<a href="#/app/'+esc(id)+'">'+esc(a.name)+'</a>' : esc(id)) +'</div>';
+    }).join('');
+  });
+  listDownloads(function(list){
+    var box = document.getElementById('dls');
+    if (!list.length){ box.innerHTML = '<div class="hint">مفيش تحميلات لسه.</div>'; return; }
+    list.sort(function(a,b){ return (b.createdAt||'').localeCompare(a.createdAt||''); });
+    box.innerHTML = list.slice(0,30).map(function(d){
+      var a = byId[d.appId];
+      var when = (d.createdAt||'').slice(0,10);
+      return '<div style="padding:6px 0;border-bottom:1px solid var(--line);font-size:13px">'+
+        (a ? '<a href="#/app/'+esc(d.appId)+'">'+esc(a.name)+'</a>' : esc(d.appId))+
+        ' <span style="color:var(--dim2);font-size:11px">'+esc(when)+'</span></div>';
+    }).join('');
+  });
 }
 
 function renderAuth(redirect){
@@ -514,7 +667,7 @@ function refreshAuthSlot(){
   var s = session(), box = document.getElementById('authSlot');
   if (!s){ box.innerHTML = '<a class="iconbtn" href="#/login">دخول</a>'; return; }
   var label = isAdminUser() ? 'لوحة المراجعة' : 'تطبيقي';
-  box.innerHTML = '<a class="iconbtn" href="'+(isAdminUser()?'#/admin':'#/publish')+'">'+label+'</a><button class="iconbtn" id="outBtn">خروج</button>';
+  box.innerHTML = '<a class="iconbtn" href="#/mine">مكتبتي</a><a class="iconbtn" href="'+(isAdminUser()?'#/admin':'#/publish')+'">'+label+'</a><button class="iconbtn" id="outBtn">خروج</button>';
   document.getElementById('outBtn').onclick = function(){ clearSession(); refreshAuthSlot(); toast('تم الخروج'); location.hash = '#/'; };
 }
 
@@ -529,6 +682,7 @@ function route(){
   else if (/^#\/install/.test(h)) renderInstall();
   else if (/^#\/about/.test(h)) renderAbout();
   else if (/^#\/admin/.test(h)) renderAdmin();
+  else if (/^#\/mine/.test(h)) renderMine();
   else renderHome();
   refreshAuthSlot();
   window.scrollTo(0,0);
