@@ -236,11 +236,12 @@ function errAr(d){
 
 /* ---------- قراءة التطبيقات ---------- */
 function listPublished(cb){
-  var q = {structuredQuery:{from:[{collectionId:'apps'}], where:{fieldFilter:{field:{fieldPath:'status'}, op:'EQUAL', value:{stringValue:'published'}}}, orderBy:[{field:{fieldPath:'createdAt'}, direction:'DESCENDING'}], limit:200}};
+  var q = {structuredQuery:{from:[{collectionId:'apps'}], where:{fieldFilter:{field:{fieldPath:'status'}, op:'EQUAL', value:{stringValue:'published'}}}, limit:200}};
   xhr('POST', FS+':runQuery?key='+FB.apiKey, q, null, function(st, d){
     if (st !== 200 || !d){ cb([], st); return; }
     var out = [];
     for (var i=0;i<d.length;i++){ if (d[i].document) out.push(docToObj(d[i].document)); }
+    out.sort(function(a,b){ return (b.createdAt||'').localeCompare(a.createdAt||''); });
     cb(out, st);
   });
 }
