@@ -537,8 +537,16 @@ function listFavorites(cb){
     cb(out);
   });
 }
+function bumpDownloads(appId){
+  if (!appId) return;
+  var s = session();
+  var doc = 'projects/' + FB.projectId + '/databases/(default)/documents/apps/' + appId;
+  var body = {writes:[{transform:{document:doc, fieldTransforms:[{fieldPath:'downloads', increment:{integerValue:'1'}}]}}]};
+  xhr('POST', FS+':commit?key='+FB.apiKey, body, s ? s.token : null, function(){});
+}
 function logDownload(appId){
   var s = session();
+  bumpDownloads(appId);
   var id = (s ? s.uid : 'anon') + '_' + appId + '_' + Date.now();
   var body = {fields:fsFields({appId:appId, userId:(s?s.uid:'anon'), createdAt:new Date().toISOString()})};
   if (s){ xhr('PATCH', FS+'/downloads/'+id+'?key='+FB.apiKey, body, s.token, function(){}); }
@@ -587,7 +595,15 @@ function renderHome(){
   var apps = state.apps || [];
   var q = norm(state.q);
   var list = apps.filter(function(a){ return state.cat==='all' || a.category===state.cat; });
-  if (q) list = list.filter(function(a){ return norm((a.name||'')+' '+(a.tagline||'')+' '+(a.description||'')).indexOf(q) >= 0; });
+  if (q){
+    list = list.filter(function(a){
+      var hay = norm((a.name||'')+' '+(a.tagline||'')+' '+(a.description||'')+' '+(a.developerName||'')+' '+(CATNAME[a.category]||''));
+      if (hay.indexOf(q) >= 0) return true;
+      var words = hay.split(/[^\u0621-\u064Aa-z0-9]+/);
+      for (var i=0;i<words.length;i++){ if (words[i] && words[i].indexOf(q) === 0) return true; }
+      return false;
+    });
+  }
   if (state.sort === 'new'){ list = list.slice().sort(function(a,b){ return (b.createdAt||'').localeCompare(a.createdAt||''); }); }
   else if (state.sort === 'dl'){ list = list.slice().sort(function(a,b){ return Number(b.downloads||0)-Number(a.downloads||0); }); }
   else if (state.sort === 'rate'){ list = list.slice().sort(function(a,b){ return Number(b.ratingCount||0)-Number(a.ratingCount||0); }); }
@@ -622,7 +638,7 @@ function renderHome(){
       return '<a class="card" href="#/app/'+esc(a.id)+'">'+
         '<div class="row">'+iconHTML(a)+'<div class="nm">'+esc(a.name)+'</div></div>'+
         '<div class="ds">'+esc(a.tagline||'')+'</div>'+
-        '<div><span class="tag">'+esc(CATNAME[a.category]||'')+'</span> <span class="tag">'+fmtSize(a.sizeBytes)+'</span></div>'+
+        '<div><span class="tag">'+esc(CATNAME[a.category]||'')+'</span> <span class="tag">'+fmtSize(a.sizeBytes)+'</span>'+(a.version?' <span class="tag">v'+esc(a.version)+'</span>':'')+(Number(a.downloads||0)>0?' <span class="tag">⬇ '+Number(a.downloads||0)+'</span>':'')+'</div>'+
       '</a>';
     };
     var feat = list.filter(function(a){ return a.featured; });
@@ -680,7 +696,7 @@ function renderApp(id){
     '<a class="btn primary" id="dlBtn" href="'+esc(app.apkUrl||'#')+'" target="_blank" rel="noopener">⬇ تحميل APK — '+fmtSize(app.sizeBytes)+'</a>'+
     '<div class="panel"><h4>الوصف</h4><p>'+esc(app.description||'')+'</p></div>'+
     (function(){ var sh=(app.screenshots||'').split('\n').filter(function(x){ return x.indexOf('http')===0; }); if(!sh.length) return ''; return '<div class="panel"><h4>صور من التطبيق</h4><div class="shots">'+sh.map(function(u){ return '<img src="'+esc(u)+'" alt="" loading="lazy">'; }).join('')+'</div></div>'; })()+
-    '<div class="panel"><h4>التفاصيل</h4><p>التصنيف: '+esc(CATNAME[app.category]||'')+' • النسخة: '+esc(app.version||'')+' • الحجم: '+fmtSize(app.sizeBytes)+' • المطوّر: '+esc(app.developerName||'—')+'</p>'+
+    '<div class="panel"><h4>التفاصيل</h4><p>التصنيف: '+esc(CATNAME[app.category]||'')+' • النسخة: '+esc(app.version||'')+' • الحجم: '+fmtSize(app.sizeBytes)+' • التحميلات: '+Number(app.downloads||0)+' • المطوّر: '+esc(app.developerName||'—')+'</p>'+
       '<p>آخر تحديث: '+esc(fmtDate(app.updatedAt||app.publishedAt||app.createdAt))+'</p>'+
       (app.permissions ? '<p>الصلاحيات: '+esc(app.permissions)+'</p>' : '')+'</div>'+
     '<div class="panel"><h4>التقييمات</h4><div id="revs"><div class="hint">بنحمّل التقييمات…</div></div>'+
@@ -1219,6 +1235,66 @@ function renderAbout(){
   v.innerHTML = about + terms;
 }
 
+function adminEdit(appId){
+  var box = document.getElementById('ed_box');
+  if (!box) return;
+  var set = function(id, v){ var e = document.getElementById(id); if (e) e.value = (v===undefined||v===null) ? '' : v; };
+  if (!appId){
+    ['ed_id','ed_name','ed_tag','ed_desc','ed_ver','ed_pkg','ed_apk','ed_size','ed_icon','ed_shots','ed_perms','ed_dev'].forEach(function(id){ set(id,''); });
+    box.style.display = 'block';
+    document.getElementById('ed_save').textContent = 'حفظ ونشر';
+    box.scrollIntoView({behavior:'smooth', block:'center'});
+    return;
+  }
+  xhr('GET', FS+'/apps/'+appId+'?key='+FB.apiKey, null, session().token, function(st, d){
+    if (st !== 200){ showMsg('em','مش قادر أحمّل بيانات التطبيق','err'); return; }
+    var a = docToObj(d);
+    set('ed_id', a.id); set('ed_name', a.name); set('ed_tag', a.tagline); set('ed_desc', a.description);
+    set('ed_cat', a.category || 'tools'); set('ed_ver', a.version); set('ed_pkg', a.packageName);
+    set('ed_apk', a.apkUrl); set('ed_size', a.sizeBytes ? (Math.round(Number(a.sizeBytes)/10485.76)/100) : '');
+    set('ed_icon', a.iconUrl); set('ed_shots', a.screenshots); set('ed_perms', a.permissions); set('ed_dev', a.developerName);
+    box.style.display = 'block';
+    document.getElementById('ed_save').textContent = 'حفظ التعديل';
+    box.scrollIntoView({behavior:'smooth', block:'center'});
+  });
+}
+function adminSave(){
+  var g = function(id){ var e = document.getElementById(id); return e ? e.value.trim() : ''; };
+  var name = g('ed_name'), apk = g('ed_apk');
+  if (!name){ showMsg('em','اكتب اسم التطبيق','err'); return; }
+  if (!apk){ showMsg('em','حط رابط الـAPK','err'); return; }
+  var mb = parseFloat(g('ed_size') || '0');
+  var data = {
+    name: name, tagline: g('ed_tag'), description: g('ed_desc'), category: g('ed_cat') || 'tools',
+    version: g('ed_ver') || '1.0.0', packageName: g('ed_pkg'), apkUrl: apk,
+    sizeBytes: mb > 0 ? Math.round(mb * 1048576) : 0,
+    iconUrl: g('ed_icon'), screenshots: g('ed_shots'), permissions: g('ed_perms'),
+    developerName: g('ed_dev') || 'إدارة تطبيقاتي', updatedAt: new Date().toISOString()
+  };
+  var id = g('ed_id');
+  var btn = document.getElementById('ed_save');
+  btn.disabled = true;
+  if (id){
+    var mask = Object.keys(data).map(function(k){ return 'updateMask.fieldPaths=' + k; }).join('&');
+    xhr('PATCH', FS+'/apps/'+id+'?'+mask+'&key='+FB.apiKey, {fields:fsFields(data)}, session().token, function(st){
+      btn.disabled = false;
+      if (st === 200){ showMsg('em','اتحفظ التعديل ✅','ok'); renderAdmin(); }
+      else showMsg('em','الحفظ فشل','err');
+    });
+  } else {
+    data.status = 'submitted'; data.developerId = session().uid;
+    data.createdAt = new Date().toISOString(); data.downloads = 0;
+    xhr('POST', FS+'/apps?key='+FB.apiKey, {fields:fsFields(data)}, session().token, function(st, d){
+      if (st !== 200){ btn.disabled = false; showMsg('em','الإضافة فشلت','err'); return; }
+      var nid = d.name.split('/').pop();
+      setStatus(nid, 'published', '', function(ok){
+        btn.disabled = false;
+        if (ok){ toast('اتنشر التطبيق ✅'); renderAdmin(); }
+        else showMsg('em','اتحفظ كطلب في الانتظار','err');
+      });
+    });
+  }
+}
 function renderAdmin(){
   var v = document.getElementById('view');
   var s = session();
@@ -1229,6 +1305,24 @@ function renderAdmin(){
   v.innerHTML = '<div class="panel"><h4>لوحة المراجعة</h4><div class="msg" id="m"></div>'+
       '<div id="stats" class="hint">…</div>'+
       '<div id="pend"><div class="empty">بنحمّل الطلبات…</div></div></div>'+
+    '<div class="panel"><h4>إضافة أو تعديل تطبيق</h4><div class="msg" id="em"></div>'+
+      '<button class="btn primary" id="ed_new">➕ إضافة تطبيق جديد</button>'+
+      '<div id="ed_box" style="display:none;margin-top:12px">'+
+        '<input type="hidden" id="ed_id">'+
+        '<div class="field"><label>اسم التطبيق</label><input id="ed_name" type="text"></div>'+
+        '<div class="field"><label>وصف قصير</label><input id="ed_tag" type="text"></div>'+
+        '<div class="field"><label>الوصف الكامل</label><textarea id="ed_desc"></textarea></div>'+
+        '<div class="field"><label>التصنيف</label><select id="ed_cat"></select></div>'+
+        '<div class="field"><label>الإصدار</label><input id="ed_ver" type="text" placeholder="1.0.0" style="direction:ltr"></div>'+
+        '<div class="field"><label>اسم الحزمة</label><input id="ed_pkg" type="text" placeholder="com.example.app" style="direction:ltr"></div>'+
+        '<div class="field"><label>رابط APK</label><input id="ed_apk" type="text" placeholder="https://…apk" style="direction:ltr"></div>'+
+        '<div class="field"><label>الحجم بالميجا</label><input id="ed_size" type="text" placeholder="5.2" style="direction:ltr"></div>'+
+        '<div class="field"><label>رابط الأيقونة</label><input id="ed_icon" type="text" placeholder="https://…png" style="direction:ltr"></div>'+
+        '<div class="field"><label>صور التطبيق (رابط في كل سطر)</label><textarea id="ed_shots" style="direction:ltr"></textarea></div>'+
+        '<div class="field"><label>الصلاحيات</label><input id="ed_perms" type="text"></div>'+
+        '<div class="field"><label>اسم المطوّر</label><input id="ed_dev" type="text"></div>'+
+        '<div style="display:flex;gap:8px"><button class="btn primary" id="ed_save">حفظ ونشر</button><button class="btn ghost" id="ed_cancel">إلغاء</button></div>'+
+      '</div></div>'+
     '<div class="panel"><h4>التطبيقات المنشورة</h4><div id="pub"><div class="hint">بنحمّل…</div></div></div>'+
     '<div class="panel"><h4>إرسال إشعار للمستخدمين</h4>'+
       '<div class="msg" id="nm"></div>'+
@@ -1252,6 +1346,7 @@ function renderAdmin(){
         }
         deleteApp(t.getAttribute('data-del'), function(ok){ toast(ok?'اتحذف':'فشل الحذف'); renderAdmin(); });
       }
+      if (t.getAttribute('data-edit')){ adminEdit(t.getAttribute('data-edit')); }
       if (t.getAttribute('data-rev')){ setStatus(t.getAttribute('data-rev'),'in_review','',function(ok){ toast(ok?'قيد المراجعة':'فشل'); if (ok) notifyForApp(t.getAttribute('data-rev'),'in_review',''); renderAdmin(); }); }
       if (t.getAttribute('data-repres')){ xhr('PATCH', FS+'/reports/'+t.getAttribute('data-repres')+'?updateMask.fieldPaths=status&key='+FB.apiKey, {fields:fsFields({status:'resolved'})}, session().token, function(st){ toast(st===200?'اتقفل':'فشل'); renderAdmin(); }); }
       if (t.getAttribute('data-repdel')){ xhr('DELETE', FS+'/reports/'+t.getAttribute('data-repdel')+'?key='+FB.apiKey, null, session().token, function(st){ toast(st===200?'اتحذف':'فشل'); renderAdmin(); }); }
@@ -1275,6 +1370,15 @@ function renderAdmin(){
     };
   }
 
+  var catSel = document.getElementById('ed_cat');
+  if (catSel){ catSel.innerHTML = CATS.filter(function(c){ return c.id!=='all'; }).map(function(c){ return '<option value="'+c.id+'">'+esc(c.label)+'</option>'; }).join(''); }
+  var edNew = document.getElementById('ed_new');
+  if (edNew) edNew.onclick = function(){ adminEdit(null); };
+  var edCancel = document.getElementById('ed_cancel');
+  if (edCancel) edCancel.onclick = function(){ document.getElementById('ed_box').style.display='none'; };
+  var edSave = document.getElementById('ed_save');
+  if (edSave) edSave.onclick = adminSave;
+
   listPublished(function(pubList){
     var box2 = document.getElementById('pub');
     var st = document.getElementById('stats');
@@ -1284,6 +1388,7 @@ function renderAdmin(){
     box2.innerHTML = pubList.map(function(a){
       return '<div class="pend"><div class="pi"><b>'+esc(a.name)+'</b><span>'+esc(a.developerName||'')+' • التحميلات: '+Number(a.downloads||0)+' • v'+esc(a.version||'')+'</span></div>'+
         '<div style="display:flex;gap:6px"><button class="mini '+(a.featured?'ok':'')+'" data-feat="'+esc(a.id)+'" data-on="'+(a.featured?'1':'0')+'">'+(a.featured?'★ مميز':'☆ تمييز')+'</button>'+
+        '<button class="mini" data-edit="'+esc(a.id)+'">✏️ تعديل</button>'+
         '<button class="mini no" data-del="'+esc(a.id)+'">حذف</button></div></div>';
     }).join('');
     bind(box2);
