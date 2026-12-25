@@ -416,8 +416,11 @@ function renderPublish(){
       '<div class="field"><label>رقم الإصدار *</label><input id="f_ver" type="text" placeholder="1.0.0"></div>'+
     '</div>'+
     '<div class="field"><label>اسم الحزمة (package)</label><input id="f_pkg" type="text" placeholder="com.example.app"></div>'+
-    '<div class="field"><label>ملف APK *</label><input id="f_apk" type="file" accept=".apk,application/vnd.android.package-archive"><div class="hint">الحد الأقصى ٥٠ ميجا. AAB مقبول للمطورين بس مش بيتثبت على الموبايل.</div></div>'+
-    '<div class="field"><label>أيقونة التطبيق</label><input id="f_icon" type="file" accept="image/*"><div class="hint">صورة مربعة، بحد أقصى ٥١٢ كيلو</div></div>'+
+    '<div class="field"><label>لينك ملف APK *</label><input id="f_apk" type="url" placeholder="https://.../app.apk"><div class="hint">ارفع الملف على درايف أو ميديافاير أو موقعك، والصق اللينك المباشر هنا. فريق المراجعة بينزّل الملف ويتأكد منه قبل النشر.</div></div>'+
+    '<div class="row2">'+
+      '<div class="field"><label>حجم الملف (ميجا)</label><input id="f_size" type="number" step="0.1" placeholder="12.5"></div>'+
+      '<div class="field"><label>لينك الأيقونة</label><input id="f_icon" type="url" placeholder="https://.../icon.png"></div>'+
+    '</div>'+
     '<button class="btn primary" id="doPublish">إرسال للمراجعة</button>'+
     '<div class="hint" style="text-align:center;margin-top:8px">هيراجع خلال ٣ أيام كحد أقصى، ولو اترفض هيوصلك السبب.</div>'+
     '</div>';
@@ -432,34 +435,23 @@ function submitApp(){
   var cat = document.getElementById('f_cat').value;
   var ver = document.getElementById('f_ver').value.trim();
   var pkg = document.getElementById('f_pkg').value.trim();
-  var apkInput = document.getElementById('f_apk');
-  var iconInput = document.getElementById('f_icon');
+  var apkUrl = document.getElementById('f_apk').value.trim();
+  var sizeMb = parseFloat(document.getElementById('f_size').value || '0');
+  var iconUrl = document.getElementById('f_icon').value.trim();
   if (!name || !desc || !ver){ showMsg('m','كمّل الحقول المطلوبة (*)','err'); return; }
-  if (!apkInput.files || !apkInput.files.length){ showMsg('m','اختار ملف APK','err'); return; }
-  var apk = apkInput.files[0];
-  if (apk.size > 52428800){ showMsg('m','حجم الملف أكبر من ٥٠ ميجا','err'); return; }
-
+  if (!apkUrl || apkUrl.indexOf('http') !== 0){ showMsg('m','حط لينك APK صحيح يبدأ بـ http','err'); return; }
   var slug = name.replace(/[^\u0621-\u064Aa-zA-Z0-9]+/g,'-').toLowerCase().slice(0,40) + '-' + Date.now().toString(36);
-  showMsg('m','بنرفع الملف…','ok');
-  var apkPath = s.uid + '/' + slug + '/' + (apk.name || 'app.apk');
-  uploadFile(apk, apkPath, function(err, apkUrl){
-    if (err){ showMsg('m', err, 'err'); return; }
-    var finish = function(iconUrl){
-      var doc = {
-        name:name, tagline:tag, description:desc, category:cat, version:ver, packageName:pkg,
-        sizeBytes:apk.size, apkUrl:apkUrl, apkPath:apkPath, iconUrl:iconUrl||'',
-        developerId:s.uid, developerName:(s.name||s.email||''), status:'submitted',
-        featured:false, downloads:0, createdAt:new Date().toISOString(),
-        submittedAt:new Date().toISOString()
-      };
-      xhr('POST', FS+'/apps?documentId='+encodeURIComponent(slug)+'&key='+FB.apiKey, {fields:fsFields(doc)}, s.token, function(st, d){
-        if (st === 200){ showMsg('m','تم إرسال التطبيق للمراجعة ✅','ok'); toast('تم الإرسال للمراجعة'); }
-        else { showMsg('m','الإرسال فشل ('+st+') '+(d&&d.error?d.error.status:''),'err'); }
-      });
-    };
-    if (iconInput.files && iconInput.files.length){
-      uploadFile(iconInput.files[0], s.uid + '/' + slug + '/icon.png', function(e2, iconUrl){ finish(iconUrl); });
-    } else { finish(''); }
+  var doc = {
+    name:name, tagline:tag, description:desc, category:cat, version:ver, packageName:pkg,
+    sizeBytes:Math.round(sizeMb*1048576), apkUrl:apkUrl, iconUrl:iconUrl,
+    developerId:s.uid, developerName:(s.name||s.email||''), status:'submitted',
+    featured:false, downloads:0, createdAt:new Date().toISOString(),
+    submittedAt:new Date().toISOString()
+  };
+  showMsg('m','بنرسل الطلب…','ok');
+  xhr('POST', FS+'/apps?documentId='+encodeURIComponent(slug)+'&key='+FB.apiKey, {fields:fsFields(doc)}, s.token, function(st, d){
+    if (st === 200){ showMsg('m','تم إرسال التطبيق للمراجعة ✅ — هيراجع خلال ٣ أيام كحد أقصى','ok'); toast('تم الإرسال للمراجعة'); }
+    else { showMsg('m','الإرسال فشل ('+st+') '+(d&&d.error?d.error.status:''),'err'); }
   });
 }
 
