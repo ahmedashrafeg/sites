@@ -108,6 +108,9 @@ header.top{position:sticky;top:0;z-index:40;background:rgba(10,15,29,.86);backdr
 .card:hover{background:var(--card2);transform:translateY(-2px)}
 .card .row{display:flex;align-items:center;gap:10px}
 .card img.ic,.card .tile{width:46px;height:46px;border-radius:13px;flex:0 0 auto}
+.apphead{flex-wrap:wrap;row-gap:8px}
+.apphead>div[style*="flex:1"]{flex:1 1 100% !important;order:-1}
+.apphead img.ic,.apphead .tile{width:56px;height:56px;flex:0 0 56px;border-radius:16px;object-fit:cover;background:#111a33}
 .card .nm{font-weight:800;font-size:14px;line-height:1.35}
 .card .ds{font-size:11.5px;color:var(--dim2);line-height:1.55;min-height:34px}
 .tag{font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:8px;background:#1d2843;color:var(--dim);border:1px solid #293656}
@@ -602,6 +605,36 @@ function bumpViews(appId){
   var body = {writes:[{transform:{document:doc, fieldTransforms:[{fieldPath:'views', increment:{integerValue:'1'}}]}}]};
   xhr('POST', FS+':commit?key='+FB.apiKey, body, s ? s.token : null, function(){});
 }
+function deviceId(){
+  try{ var d=localStorage.getItem('tbq.did'); if(d) return d;
+    d = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ('d'+Date.now().toString(36)+Math.random().toString(36).slice(2,10));
+    localStorage.setItem('tbq.did', d); return d;
+  }catch(e){ return 'anon'; }
+}
+function logInstall(platform){
+  try{
+    if (localStorage.getItem('tbq.inst') === '1') return;
+    var q = new URLSearchParams(location.search);
+    var did = q.get('did') || deviceId();
+    try{ localStorage.setItem('tbq.did', did); }catch(e){}
+    var id = 'store_' + did;
+    var body = {fields:fsFields({appId:'store', platform:platform||'android', createdAt:new Date().toISOString()})};
+    xhr('PATCH', FS+'/installs/'+encodeURIComponent(id)+'?key='+FB.apiKey, body, null, function(st){
+      if (st === 200){ try{ localStorage.setItem('tbq.inst','1'); }catch(e){} }
+    });
+  }catch(e){}
+}
+function countInstalls(cb){
+  var q = {structuredQuery:{from:[{collectionId:'installs'}], where:{fieldFilter:{field:{fieldPath:'appId'}, op:'EQUAL', value:{stringValue:'store'}}}, limit:1}};
+  xhr('POST', FS+':runQuery?key='+FB.apiKey, q, null, function(st){
+    if (st !== 200){ cb(null); return; }
+    xhr('POST', FS+':runQuery?key='+FB.apiKey, {structuredQuery:{from:[{collectionId:'installs'}], where:{fieldFilter:{field:{fieldPath:'appId'}, op:'EQUAL', value:{stringValue:'store'}}}, limit:5000}}, null, function(st2, d){
+      if (st2 !== 200 || !d){ cb(null); return; }
+      var n = 0; for (var i=0;i<d.length;i++){ if (d[i].document) n++; }
+      cb(n);
+    });
+  });
+}
 function logDownload(appId){
   var s = session();
   bumpDownloads(appId);
@@ -852,7 +885,7 @@ function renderApp(id){
   }
   var mine = session();
   v.innerHTML = '<div style="padding:12px 0"><a class="btn ghost small" href="#/">→ رجوع للمتجر</a></div>'+
-    '<div class="panel" style="display:flex;gap:14px;align-items:center">'+
+    '<div class="panel apphead" style="display:flex;gap:14px;align-items:center">'+
       iconHTML(app)+'<div style="flex:1;min-width:0"><h4 style="margin:0;font-size:20px">'+esc(app.name)+'</h4><div style="color:var(--dim2);font-size:12.5px">'+esc(app.tagline||'')+'</div>'+
       '<div style="font-size:11.5px;color:var(--dim2);margin-top:2px">'+(app.verified?'<span style="color:#4ade80">✓ مطوّر موثّق</span> • ':'')+(app.beta?'<span style="color:#fbbf24">🧪 إصدار تجريبي</span>':'')+'</div></div>'+
       '<button class="iconbtn" id="favBtn" style="font-size:18px">♡</button>'+
@@ -1592,6 +1625,8 @@ function renderStats(){
         '<div><b>'+apps.length+'</b><span>تطبيق منشور</span></div>'+
         '<div><b>'+Object.keys(devs).length+'</b><span>مطوّر</span></div>'+
         '<div><b>'+dl+'</b><span>تحميل</span></div>'+
+        '<div><b id="stInst">…</b><span>تثبيت</span></div>'+
+        '<div><b id="stRate">…</b><span>نسبة التثبيت</span></div>'+
         '<div><b>'+views+'</b><span>مشاهدة</span></div>'+
         '<div><b>'+rates+'</b><span>تقييم</span></div>'+
         '<div><b>'+Object.keys(cats).length+'</b><span>تصنيف</span></div>'+
@@ -1600,6 +1635,13 @@ function renderStats(){
     '<div class="panel"><h4>شارك المتجر</h4>'+shareRow(storeUrl(), 'تطبيقاتي | TATBEQATY 📱')+'</div>';
   bindCopy(v);
   translateDom(v);
+  countInstalls(function(n){
+    var a = document.getElementById('stInst'), b = document.getElementById('stRate');
+    if (!a || !b) return;
+    if (n === null){ a.textContent = '—'; b.textContent = '—'; return; }
+    a.textContent = n;
+    b.textContent = dl > 0 ? (Math.round(n / dl * 1000) / 10) + '%' : '—';
+  });
 }
 
 /* ---------- لوحة المطور ---------- */
@@ -2306,6 +2348,7 @@ function renderAdmin(){
     var box2 = document.getElementById('pub');
     var st = document.getElementById('stats');
     if (st) st.textContent = 'منشور: ' + pubList.length;
+    countInstalls(function(n){ if (st && n !== null) st.textContent = 'منشور: ' + pubList.length + ' • تثبيت: ' + n; });
     if (!box2) return;
     if (!pubList.length){ box2.innerHTML = '<div class="hint">مفيش تطبيقات منشورة.</div>'; return; }
     box2.innerHTML = pubList.map(function(a){
@@ -2517,6 +2560,7 @@ window.addEventListener('hashchange', route);
 (function(){ var s = getSession(); if (s && s.refreshToken){ refreshSession(function(){}); } })();
 refreshAuthSlot();
 route();
+try{ if(/[?&]inst=1/.test(location.search)) logInstall('android'); window.addEventListener('appinstalled', function(){ try{ localStorage.removeItem('tbq.inst'); }catch(e){} logInstall('web'); }); }catch(e){}
 getCats(function(){});
 loadApps(true, function(){
   if (!location.hash || location.hash === '#/') renderHome();
