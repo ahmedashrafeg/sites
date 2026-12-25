@@ -149,12 +149,43 @@ var CATS = [
   {id:'education', label:'تعليم', icon:'📚'}
 ];
 var CATNAME = {games:'ألعاب', tools:'أدوات', islamic:'إسلاميات', education:'تعليم'};
+var CATS_ALL = CATS.slice();
 
 /* ---------- التخزين المحلي للجلسة ---------- */
 function saveSession(d){ try{ localStorage.setItem('tbq.session', JSON.stringify(d)); }catch(e){} }
 function getSession(){ try{ return JSON.parse(localStorage.getItem('tbq.session')||'null'); }catch(e){ return null; } }
 function clearSession(){ try{ localStorage.removeItem('tbq.session'); }catch(e){} }
 function session(){ return getSession(); }
+var _refreshing = false, _refreshQ = [];
+function refreshSession(cb){
+  var s = getSession();
+  if (!s || !s.refreshToken){ if(cb) cb(false); return; }
+  if (_refreshing){ _refreshQ.push(cb); return; }
+  _refreshing = true;
+  var x = new XMLHttpRequest();
+  x.open('POST','https://securetoken.googleapis.com/v1/token?key='+FB.apiKey,true);
+  x.setRequestHeader('Content-Type','application/x-www-form-urlencoded');
+  x.onreadystatechange = function(){
+    if (x.readyState !== 4) return;
+    var ok = false;
+    if (x.status === 200){
+      try{
+        var d = JSON.parse(x.responseText);
+        if (d && d.id_token){
+          var cur = getSession() || {};
+          cur.token = d.id_token;
+          if (d.refresh_token) cur.refreshToken = d.refresh_token;
+          saveSession(cur); ok = true;
+        }
+      }catch(e){}
+    }
+    _refreshing = false;
+    var q = _refreshQ; _refreshQ = [];
+    if (cb) cb(ok);
+    for (var i=0;i<q.length;i++){ if (q[i]) q[i](ok); }
+  };
+  x.send('grant_type=refresh_token&refresh_token='+encodeURIComponent(s.refreshToken));
+}
 function isAdminUser(){ var s = session(); return !!s && s.uid === ADMIN_UID; }
 
 /* ---------- اللغة (عربي / إنجليزي) ---------- */
@@ -265,7 +296,7 @@ function fmtDate(iso){ if(!iso) return '—'; var d = new Date(iso); if (isNaN(d
   var m = (LANG === 'en') ? en : ar;
   return d.getDate()+' '+m[d.getMonth()]+' '+d.getFullYear(); }
 function toast(m){ var t = document.getElementById('toast'); t.textContent = m; t.className = 'toast show'; setTimeout(function(){ t.className='toast'; }, 2600); }
-function xhr(method, url, body, token, cb){
+function xhr(method, url, body, token, cb, _retried){
   var x = new XMLHttpRequest();
   x.open(method, url, true);
   x.setRequestHeader('Content-Type','application/json');
@@ -274,6 +305,13 @@ function xhr(method, url, body, token, cb){
     if (x.readyState !== 4) return;
     var data = null;
     try { data = x.responseText ? JSON.parse(x.responseText) : null; } catch(e){ data = {raw:x.responseText}; }
+    if (x.status === 401 && token && !_retried && getSession() && getSession().refreshToken){
+      refreshSession(function(ok){
+        if (!ok){ cb(401, data); return; }
+        xhr(method, url, body, getSession().token, cb, true);
+      });
+      return;
+    }
     cb(x.status, data);
   };
   x.send(body ? JSON.stringify(body) : null);
@@ -312,7 +350,7 @@ function docToObj(doc){
 function signUp(email, password, name, cb){
   xhr('POST', AUTH+'signUp?key='+FB.apiKey, {email:email,password:password,returnSecureToken:true}, null, function(st, d){
     if (st !== 200){ cb(errAr(d), null); return; }
-    var s = {uid:d.localId, email:d.email, token:d.idToken, name:name};
+    var s = {uid:d.localId, email:d.email, token:d.idToken, refreshToken:d.refreshToken, name:name};
     saveSession(s);
     xhr('PATCH', FS+'/profiles/'+d.localId+'?key='+FB.apiKey, {fields:fsFields({displayName:name, email:email, role:'developer', createdAt:new Date().toISOString()})}, d.idToken, function(){ cb(null, s); });
   });
@@ -320,8 +358,13 @@ function signUp(email, password, name, cb){
 function signIn(email, password, cb){
   xhr('POST', AUTH+'signInWithPassword?key='+FB.apiKey, {email:email,password:password,returnSecureToken:true}, null, function(st, d){
     if (st !== 200){ cb(errAr(d), null); return; }
-    var s = {uid:d.localId, email:d.email, token:d.idToken};
-    saveSession(s); cb(null, s);
+    var s = {uid:d.localId, email:d.email, token:d.idToken, refreshToken:d.refreshToken};
+    xhr('GET', FS+'/profiles/'+d.localId+'?key='+FB.apiKey, null, d.idToken, function(pst, pd){
+      var prof = (pst === 200 && pd && pd.fields) ? fsParse(pd.fields) : null;
+      if (prof && prof.banned){ cb('الحساب ده محظور. تواصل مع إدارة المتجر.', null); return; }
+      if (prof && prof.displayName) s.name = prof.displayName;
+      saveSession(s); cb(null, s);
+    });
   });
 }
 function errAr(d){
@@ -348,6 +391,27 @@ function listPublished(cb){
     for (var i=0;i<d.length;i++){ if (d[i].document) out.push(docToObj(d[i].document)); }
     out.sort(function(a,b){ return (b.createdAt||'').localeCompare(a.createdAt||''); });
     cb(out, st);
+  });
+}
+var pages = {cursor:null, done:false, busy:false};
+function loadApps(reset, cb){
+  if (pages.busy) return;
+  pages.busy = true;
+  if (reset){ pages.cursor = null; pages.done = false; state.apps = []; state.loading = true; }
+  var qs = {from:[{collectionId:'apps'}], where:{fieldFilter:{field:{fieldPath:'status'}, op:'EQUAL', value:{stringValue:'published'}}}, orderBy:[{field:{fieldPath:'__name__'}, direction:'ASCENDING'}], limit:30};
+  if (pages.cursor) qs.startAt = {values:[{referenceValue:pages.cursor}], before:false};
+  xhr('POST', FS+':runQuery?key='+FB.apiKey, {structuredQuery:qs}, null, function(st, d){
+    pages.busy = false; state.loading = false;
+    if (st !== 200 || !d){ if (cb) cb(); return; }
+    var got = [];
+    for (var i=0;i<d.length;i++){
+      if (d[i].document){ got.push(docToObj(d[i].document)); pages.cursor = d[i].document.name; }
+    }
+    if (got.length < 30) pages.done = true;
+    var all = (state.apps||[]).concat(got), seen = {}, uniq = [];
+    for (var j=0;j<all.length;j++){ if (!seen[all[j].id]){ seen[all[j].id] = 1; uniq.push(all[j]); } }
+    state.apps = uniq;
+    if (cb) cb();
   });
 }
 function listPending(token, cb){
@@ -505,7 +569,7 @@ function renderHome(){
     '<span class="cta-note">مجاني • مراجعة خلال ٣ أيام • تحميل مباشر APK</span>'+
   '</div>'+
   '<div class="searchbar"><input id="q" type="search" placeholder="ابحث عن تطبيق أو لعبة..." value="'+esc(state.q)+'"><span class="sicon">🔍</span></div>'+
-  '<div class="chips" id="chips">'+CATS.map(function(c){ return '<button class="chip '+(state.cat===c.id?'on':'')+'" data-cat="'+c.id+'">'+c.icon+' '+c.label+'</button>'; }).join('')+'</div>'+
+  '<div class="chips" id="chips">'+CATS_ALL.map(function(c){ return '<button class="chip '+(state.cat===c.id?'on':'')+'" data-cat="'+c.id+'">'+c.icon+' '+c.label+'</button>'; }).join('')+'</div>'+
   '<div class="chips" id="sorts" style="padding-bottom:6px">'+
     '<button class="chip '+(state.sort==='new'?'on':'')+'" data-sort="new">🆕 الأحدث</button>'+
     '<button class="chip '+(state.sort==='dl'?'on':'')+'" data-sort="dl">⬇ الأكثر تحميلًا</button>'+
@@ -533,7 +597,8 @@ function renderHome(){
     }
     var mainList = (q || state.cat !== 'all') ? list : rest;
     html += '<div class="sect"><h3>'+ (q ? 'نتيجة البحث' : (state.cat==='all' ? 'كل التطبيقات' : CATNAME[state.cat])) +'</h3><div class="line"></div></div><div class="grid">'+
-      (mainList.length ? mainList.map(cardHTML).join('') : '<div class="hint" style="padding:8px 0">مفيش تطبيقات تانية لسه.</div>')+'</div>';
+      (mainList.length ? mainList.map(cardHTML).join('') : '<div class="hint" style="padding:8px 0">مفيش تطبيقات تانية لسه.</div>')+'</div>'+
+      (pages.done ? '' : '<div style="text-align:center;margin:6px 0 14px"><button class="btn ghost small" id="moreBtn">تحميل المزيد</button></div>');
   }
   html += '<footer>تطبيقاتي | TATBEQATY 📱 — <a href="#/about">عن المتجر</a> • <a href="#/install">ثبّت التطبيق</a></footer>';
   v.innerHTML = html;
@@ -544,6 +609,8 @@ function renderHome(){
     var b = e.target.closest ? e.target.closest('[data-cat]') : null;
     if (!b) return; state.cat = b.getAttribute('data-cat'); renderHome();
   };
+  var mb = document.getElementById('moreBtn');
+  if (mb) mb.onclick = function(){ mb.textContent = 'بنحمّل…'; loadApps(false, function(){ renderHome(); }); };
   var srt = document.getElementById('sorts');
   if (srt) srt.onclick = function(e){
     var b = e.target.closest ? e.target.closest('[data-sort]') : null;
@@ -556,7 +623,19 @@ function renderApp(id){
   var v = document.getElementById('view');
   var app = null, apps = state.apps || [];
   for (var i=0;i<apps.length;i++){ if (apps[i].id === id) app = apps[i]; }
-  if (!app){ v.innerHTML = '<div style="padding:12px 0"><a class="btn ghost small" href="#/">→ رجوع</a></div><div class="empty"><div class="big">🤔</div><b>التطبيق مش موجود</b></div>'; return; }
+  if (!app){
+    v.innerHTML = '<div class="hint" style="padding:20px 0;text-align:center">بنحمّل التطبيق…</div>';
+    xhr('GET', FS+'/apps/'+encodeURIComponent(id)+'?key='+FB.apiKey, null, null, function(st, d){
+      if (st === 200 && d && d.fields){
+        var o = docToObj(d);
+        state.apps = (state.apps||[]).concat([o]);
+        renderApp(id);
+      } else {
+        v.innerHTML = '<div style="padding:12px 0"><a class="btn ghost small" href="#/">→ رجوع</a></div><div class="empty"><div class="big">🤔</div><b>التطبيق مش موجود</b></div>';
+      }
+    });
+    return;
+  }
   var mine = session();
   v.innerHTML = '<div style="padding:12px 0"><a class="btn ghost small" href="#/">→ رجوع للمتجر</a></div>'+
     '<div class="panel" style="display:flex;gap:14px;align-items:center">'+
@@ -632,9 +711,18 @@ function renderApp(id){
     var avg = Math.round(sum/list.length);
     box.innerHTML = '<div style="font-size:20px;color:#fbbf24;margin-bottom:8px">'+stars(avg)+' <span style="color:var(--dim2);font-size:12px">('+list.length+' تقييم)</span></div>'+
       list.map(function(r){
-        return '<div style="border-top:1px solid var(--line);padding:8px 0"><b style="font-size:13px">'+esc(r.userName||'مستخدم')+'</b> <span style="color:#fbbf24">'+stars(Number(r.rating||0))+'</span>'+
-          (r.comment ? '<div style="font-size:13px;color:var(--dim)">'+esc(r.comment)+'</div>' : '')+'</div>';
+        return '<div style="border-top:1px solid var(--line);padding:8px 0;display:flex;gap:8px;align-items:flex-start"><div style="flex:1;min-width:0"><b style="font-size:13px">'+esc(r.userName||'مستخدم')+'</b> <span style="color:#fbbf24">'+stars(Number(r.rating||0))+'</span>'+
+          (r.comment ? '<div style="font-size:13px;color:var(--dim)">'+esc(r.comment)+'</div>' : '')+'</div>'+
+          (isAdminUser() ? '<button class="mini no" data-rvdel="'+esc(r.id)+'">حذف</button>' : '')+'</div>';
       }).join('');
+    if (isAdminUser()){
+      box.onclick = function(e){
+        var b = e.target.closest ? e.target.closest('[data-rvdel]') : null;
+        if (!b) return;
+        var rid = b.getAttribute('data-rvdel');
+        xhr('DELETE', FS+'/apps/'+encodeURIComponent(app.id)+'/reviews/'+encodeURIComponent(rid)+'?key='+FB.apiKey, null, session().token, function(st){ toast(st===200?'اتحذف':'فشل'); if (st===200) renderApp(app.id); });
+      };
+    }
   });
 
   var rateRow = document.getElementById('rateRow');
@@ -686,7 +774,8 @@ function renderMine(){
   var v = document.getElementById('view');
   var s = session();
   if (!s){ v.innerHTML = '<div class="panel"><h4>مكتبتي</h4><p>سجل دخول عشان تشوف المفضلة وسجل التحميلات.</p><a class="btn primary" href="#/login">دخول</a></div>'; return; }
-  v.innerHTML = '<div class="panel"><h4>المفضلة</h4><div id="favs"><div class="hint">بنحمّل…</div></div></div>'+
+  v.innerHTML = '<div style="padding:4px 0 10px"><a class="btn ghost small" href="#/profile">حسابي</a></div>'+
+                '<div class="panel"><h4>المفضلة</h4><div id="favs"><div class="hint">بنحمّل…</div></div></div>'+
                 '<div class="panel"><h4>سجل التحميلات</h4><div id="dls"><div class="hint">بنحمّل…</div></div></div>';
   var apps = state.apps || [];
   var byId = {}; for (var i=0;i<apps.length;i++){ byId[apps[i].id]=apps[i]; }
@@ -710,6 +799,41 @@ function renderMine(){
         ' <span style="color:var(--dim2);font-size:11px">'+esc(when)+'</span></div>';
     }).join('');
   });
+}
+
+function renderProfile(){
+  var v = document.getElementById('view');
+  var s = session();
+  if (!s){ v.innerHTML = '<div class="panel"><h4>حسابي</h4><p>سجل دخول عشان تشوف حسابك.</p><a class="btn primary" href="#/login">دخول</a></div>'; return; }
+  v.innerHTML = '<div class="panel"><h4>حسابي</h4>'+
+      '<div class="msg" id="pm"></div>'+
+      '<div style="display:flex;gap:12px;align-items:center;margin-bottom:12px">'+
+        '<div class="tile" style="width:56px;height:56px;font-size:24px">'+esc((s.name||s.email||'م').slice(0,1))+'</div>'+
+        '<div style="flex:1;min-width:0"><b>'+esc(s.name||'بدون اسم')+'</b><div class="hint" style="direction:ltr;text-align:right">'+esc(s.email||'')+'</div></div>'+
+      '</div>'+
+      '<div class="field"><label>الاسم الظاهر</label><input id="p_name" type="text" value="'+esc(s.name||'')+'"></div>'+
+      '<button class="btn primary" id="p_save">حفظ الاسم</button>'+
+      '<div id="p_stats" class="hint" style="margin-top:12px">…</div>'+
+    '</div>'+
+    '<div class="panel"><h4>روابط سريعة</h4>'+
+      '<a class="btn ghost small" href="#/mine" style="margin-bottom:8px">مكتبتي (المفضلة وسجل التحميلات)</a>'+
+      '<a class="btn ghost small" href="'+(isAdminUser()?'#/admin':'#/myapps')+'" style="margin-bottom:8px">'+(isAdminUser()?'لوحة المراجعة':'تطبيقي')+'</a>'+
+      '<button class="btn ghost small" id="p_out">خروج من الحساب</button>'+
+    '</div>';
+  document.getElementById('p_out').onclick = function(){ clearSession(); refreshAuthSlot(); toast('تم الخروج'); location.hash = '#/'; };
+  document.getElementById('p_save').onclick = function(){
+    var nm = document.getElementById('p_name').value.trim();
+    if (!nm){ showMsg('pm','اكتب الاسم','err'); return; }
+    xhr('PATCH', FS+'/profiles/'+s.uid+'?updateMask.fieldPaths=displayName&key='+FB.apiKey, {fields:fsFields({displayName:nm})}, s.token, function(st){
+      if (st === 200){ s.name = nm; saveSession(s); showMsg('pm','تم حفظ الاسم ✅','ok'); refreshAuthSlot(); }
+      else showMsg('pm','الحفظ فشل ('+st+')','err');
+    });
+  };
+  listMyApps(function(mine){ listFavorites(function(favs){ listDownloads(function(dls){
+    var box = document.getElementById('p_stats');
+    if (!box) return;
+    box.innerHTML = 'تطبيقاتي: <b>'+mine.length+'</b> • المفضلة: <b>'+favs.length+'</b> • التحميلات: <b>'+dls.length+'</b>';
+  }); }); });
 }
 
 function renderAuth(redirect){
@@ -768,7 +892,7 @@ function renderPublish(){
     '<div class="field"><label>وصف قصير</label><input id="f_tag" type="text" placeholder="سطر واحد يوصف التطبيق"></div>'+
     '<div class="field"><label>الوصف الكامل *</label><textarea id="f_desc"></textarea></div>'+
     '<div class="row2">'+
-      '<div class="field"><label>التصنيف *</label><select id="f_cat"><option value="games">ألعاب</option><option value="tools">أدوات</option><option value="islamic">إسلاميات</option><option value="education">تعليم</option></select></div>'+
+      '<div class="field"><label>التصنيف *</label><select id="f_cat">'+CATS_ALL.filter(function(c){ return c.id!=='all'; }).map(function(c){ return '<option value="'+esc(c.id)+'">'+esc(c.icon||'')+' '+esc(c.label)+'</option>'; }).join('')+'</select></div>'+
       '<div class="field"><label>رقم الإصدار *</label><input id="f_ver" type="text" placeholder="1.0.0"></div>'+
     '</div>'+
     '<div class="field"><label>اسم الحزمة (package)</label><input id="f_pkg" type="text" placeholder="com.example.app"></div>'+
@@ -890,7 +1014,10 @@ function renderAdmin(){
   v.innerHTML = '<div class="panel"><h4>لوحة المراجعة</h4><div class="msg" id="m"></div>'+
       '<div id="stats" class="hint">…</div>'+
       '<div id="pend"><div class="empty">بنحمّل الطلبات…</div></div></div>'+
-    '<div class="panel"><h4>التطبيقات المنشورة</h4><div id="pub"><div class="hint">بنحمّل…</div></div></div>';
+    '<div class="panel"><h4>التطبيقات المنشورة</h4><div id="pub"><div class="hint">بنحمّل…</div></div></div>'+
+    '<div class="panel"><h4>البلاغات</h4><div id="reps"><div class="hint">بنحمّل…</div></div></div>'+
+    '<div class="panel"><h4>المستخدمين</h4><div id="usrs"><div class="hint">بنحمّل…</div></div></div>'+
+    '<div class="panel"><h4>التصنيفات</h4><div id="cats2"><div class="hint">بنحمّل…</div></div></div>';
 
   function bind(box){
     if (!box) return;
@@ -906,6 +1033,21 @@ function renderAdmin(){
         deleteApp(t.getAttribute('data-del'), function(ok){ toast(ok?'اتحذف':'فشل الحذف'); renderAdmin(); });
       }
       if (t.getAttribute('data-rev')){ setStatus(t.getAttribute('data-rev'),'in_review','',function(ok){ toast(ok?'قيد المراجعة':'فشل'); renderAdmin(); }); }
+      if (t.getAttribute('data-repres')){ xhr('PATCH', FS+'/reports/'+t.getAttribute('data-repres')+'?updateMask.fieldPaths=status&key='+FB.apiKey, {fields:fsFields({status:'resolved'})}, session().token, function(st){ toast(st===200?'اتقفل':'فشل'); renderAdmin(); }); }
+      if (t.getAttribute('data-repdel')){ xhr('DELETE', FS+'/reports/'+t.getAttribute('data-repdel')+'?key='+FB.apiKey, null, session().token, function(st){ toast(st===200?'اتحذف':'فشل'); renderAdmin(); }); }
+      if (t.getAttribute('data-ban')){
+        var bu = t.getAttribute('data-ban'), bv = t.getAttribute('data-bv') === '1';
+        xhr('PATCH', FS+'/profiles/'+bu+'?updateMask.fieldPaths=banned&key='+FB.apiKey, {fields:fsFields({banned:!bv})}, session().token, function(st){ toast(st===200?'تم':'فشل'); renderAdmin(); });
+      }
+      if (t.getAttribute('data-udel')){
+        if (t.getAttribute('data-confirm') !== '1'){ t.setAttribute('data-confirm','1'); t.textContent = 'تأكيد الحذف؟'; return; }
+        xhr('DELETE', FS+'/profiles/'+t.getAttribute('data-udel')+'?key='+FB.apiKey, null, session().token, function(st){ toast(st===200?'اتحذف':'فشل'); renderAdmin(); });
+      }
+      if (t.getAttribute('data-catdel')){
+        if (t.getAttribute('data-confirm') !== '1'){ t.setAttribute('data-confirm','1'); t.textContent = 'تأكيد؟'; return; }
+        removeCategory(t.getAttribute('data-catdel'), function(ok){ toast(ok?'اتحذف':'فشل'); renderAdmin(); });
+      }
+      if (t.getAttribute('data-catadd')){ addCategory(); }
       if (t.getAttribute('data-feat')){
         var on = t.getAttribute('data-on') === '1';
         setFeatured(t.getAttribute('data-feat'), !on, function(ok){ toast(ok?'تم التغيير':'فشل'); renderAdmin(); });
@@ -938,6 +1080,116 @@ function renderAdmin(){
     }).join('');
     bind(box);
   });
+
+  loadStats();
+  loadReports(bind);
+  loadUsers(bind);
+  loadCatsAdmin(bind);
+}
+
+function countQuery(coll, cb){
+  var body = {structuredAggregationQuery:{structuredQuery:{from:[{collectionId:coll}]}, aggregations:[{alias:'c', count:{}}]}};
+  xhr('POST', FS+':runAggregationQuery?key='+FB.apiKey, body, session().token, function(st, d){
+    if (st === 200 && d && d[0] && d[0].result && d[0].result.aggregateFields && d[0].result.aggregateFields.c){
+      cb(Number(d[0].result.aggregateFields.c.integerValue || 0)); return;
+    }
+    cb(null);
+  });
+}
+function loadStats(){
+  var box = document.getElementById('stats');
+  if (!box) return;
+  var out = {apps:null, users:null, dls:null, reps:null};
+  var left = 4;
+  function done(){ if (--left > 0) return; box.innerHTML = 'التطبيقات: <b>'+(out.apps===null?'—':out.apps)+'</b> • المستخدمين: <b>'+(out.users===null?'—':out.users)+'</b> • التحميلات: <b>'+(out.dls===null?'—':out.dls)+'</b> • بلاغات مفتوحة: <b>'+(out.reps===null?'—':out.reps)+'</b>'; }
+  countQuery('apps', function(n){ out.apps = n; done(); });
+  countQuery('profiles', function(n){ out.users = n; done(); });
+  countQuery('downloads', function(n){ out.dls = n; done(); });
+  var q = {structuredQuery:{from:[{collectionId:'reports'}], where:{fieldFilter:{field:{fieldPath:'status'}, op:'EQUAL', value:{stringValue:'open'}}}, limit:500}};
+  xhr('POST', FS+':runQuery?key='+FB.apiKey, q, session().token, function(st, d){
+    var n = 0; if (st === 200 && d){ for (var i=0;i<d.length;i++){ if (d[i].document) n++; } }
+    out.reps = n; done();
+  });
+}
+function loadReports(bind){
+  var box = document.getElementById('reps');
+  if (!box) return;
+  var q = {structuredQuery:{from:[{collectionId:'reports'}], limit:100}};
+  xhr('POST', FS+':runQuery?key='+FB.apiKey, q, session().token, function(st, d){
+    if (st !== 200 || !d){ box.innerHTML = '<div class="hint">مش قادر أقرأ البلاغات ('+st+')</div>'; return; }
+    var list = []; for (var i=0;i<d.length;i++){ if (d[i].document) list.push(docToObj(d[i].document)); }
+    if (!list.length){ box.innerHTML = '<div class="hint">مفيش بلاغات.</div>'; return; }
+    list.sort(function(a,b){ return (b.createdAt||'').localeCompare(a.createdAt||''); });
+    var byId = {}; (state.apps||[]).forEach(function(a){ byId[a.id] = a; });
+    box.innerHTML = list.slice(0,40).map(function(r){
+      var nm = byId[r.appId] ? byId[r.appId].name : r.appId;
+      return '<div class="pend"><div class="pi"><b>'+esc(nm)+'</b><span>'+esc(r.reason||'')+' • '+esc(r.status||'open')+' • '+esc((r.createdAt||'').slice(0,10))+'</span>'+
+        (r.details ? '<span style="font-size:11px;color:var(--dim2)">'+esc(r.details)+'</span>' : '')+'</div>'+
+        '<div style="display:flex;gap:6px"><button class="mini ok" data-repres="'+esc(r.id)+'">تم الحل</button><button class="mini no" data-repdel="'+esc(r.id)+'">حذف</button></div></div>';
+    }).join('');
+    bind(box);
+  });
+}
+function loadUsers(bind){
+  var box = document.getElementById('usrs');
+  if (!box) return;
+  var q = {structuredQuery:{from:[{collectionId:'profiles'}], limit:100}};
+  xhr('POST', FS+':runQuery?key='+FB.apiKey, q, session().token, function(st, d){
+    if (st !== 200 || !d){ box.innerHTML = '<div class="hint">مش قادر أقرأ المستخدمين ('+st+')</div>'; return; }
+    var list = []; for (var i=0;i<d.length;i++){ if (d[i].document) list.push(docToObj(d[i].document)); }
+    if (!list.length){ box.innerHTML = '<div class="hint">مفيش مستخدمين مسجلين.</div>'; return; }
+    box.innerHTML = list.map(function(u){
+      return '<div class="pend"><div class="pi"><b>'+esc(u.displayName||'بدون اسم')+'</b><span style="direction:ltr;text-align:right">'+esc(u.email||'')+'</span>'+
+        '<span>'+esc(u.role||'developer')+' • '+esc((u.createdAt||'').slice(0,10))+(u.banned?' • <b style="color:#f87171">محظور</b>':'')+'</span></div>'+
+        '<div style="display:flex;gap:6px"><button class="mini '+(u.banned?'ok':'no')+'" data-ban="'+esc(u.id)+'" data-bv="'+(u.banned?'1':'0')+'">'+(u.banned?'فك الحظر':'حظر')+'</button>'+
+        '<button class="mini no" data-udel="'+esc(u.id)+'">حذف</button></div></div>';
+    }).join('');
+    bind(box);
+  });
+}
+function loadCatsAdmin(bind){
+  var box = document.getElementById('cats2');
+  if (!box) return;
+  getCats(function(cats){
+    box.innerHTML = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">'+cats.filter(function(c){ return c.id!=='all'; }).map(function(c){
+      return '<span class="chip on" style="cursor:default">'+esc(c.icon)+' '+esc(c.label)+' <button class="mini no" data-catdel="'+esc(c.id)+'" style="margin-inline-start:6px">×</button></span>';
+    }).join('')+'</div>'+
+    '<div class="row2"><div class="field"><label>اسم التصنيف</label><input id="cat_label" type="text" placeholder="مثال: صحة"></div>'+
+    '<div class="field"><label>الأيقونة</label><input id="cat_icon" type="text" placeholder="🏥"></div></div>'+
+    '<button class="mini ok" data-catadd="1">إضافة تصنيف</button>';
+    bind(box);
+  });
+}
+function addCategory(){
+  var l = document.getElementById('cat_label'), ic = document.getElementById('cat_icon');
+  if (!l || !l.value.trim()){ toast('اكتب اسم التصنيف'); return; }
+  var label = l.value.trim(), icon = (ic && ic.value.trim()) || '📦';
+  var id = 'c' + Date.now().toString(36);
+  var cur = getCatsCache();
+  cur.push({id:id, label:label, icon:icon});
+  saveCats(cur, function(ok){ toast(ok?'تمت الإضافة':'فشل'); if (ok) renderAdmin(); });
+}
+function removeCategory(id, cb){
+  var cur = getCatsCache().filter(function(c){ return c.id !== id; });
+  saveCats(cur, cb);
+}
+var CATS_CACHE = null;
+function getCatsCache(){ return CATS_CACHE ? CATS_CACHE.slice() : CATS.filter(function(c){ return c.id!=='all'; }); }
+function getCats(cb){
+  if (CATS_CACHE){ cb(CATS.concat(CATS_CACHE)); return; }
+  xhr('GET', FS+'/meta/categories?key='+FB.apiKey, null, null, function(st, d){
+    var list = [];
+    if (st === 200 && d && d.fields && d.fields.items){
+      try{ list = fsParse({v:d.fields.items}).v || []; }catch(e){ list = []; }
+    }
+    if (list && list.length){ CATS_CACHE = list; } else { CATS_CACHE = CATS.filter(function(c){ return c.id!=='all'; }); }
+    for (var i=0;i<CATS_CACHE.length;i++){ if (CATS_CACHE[i] && CATS_CACHE[i].id) CATNAME[CATS_CACHE[i].id] = CATS_CACHE[i].label || CATS_CACHE[i].id; }
+    CATS_ALL = CATS.concat(CATS_CACHE);
+    cb(CATS_ALL);
+  });
+}
+function saveCats(list, cb){
+  xhr('PATCH', FS+'/meta/categories?key='+FB.apiKey, {fields:fsFields({items:list})}, session().token, function(st){ if (st === 200){ CATS_CACHE = list; } cb(st===200); });
 }
 
 function showMsg(id, text, cls){ var m = document.getElementById(id); if (!m) return; m.className = 'msg '+cls; m.textContent = text; }
@@ -964,6 +1216,7 @@ function route(){
   else if (/^#\/admin/.test(h)) renderAdmin();
   else if (/^#\/mine/.test(h)) renderMine();
   else if (/^#\/myapps/.test(h)) renderMyApps();
+  else if (/^#\/profile/.test(h)) renderProfile();
   else renderHome();
   refreshAuthSlot();
   translateDom(document.getElementById('view'));
@@ -973,11 +1226,13 @@ function route(){
   window.scrollTo(0,0);
 }
 window.addEventListener('hashchange', route);
+(function(){ var s = getSession(); if (s && s.refreshToken){ refreshSession(function(){}); } })();
 refreshAuthSlot();
 route();
-listPublished(function(list){
-  state.apps = list; state.loading = false;
+getCats(function(){});
+loadApps(true, function(){
   if (!location.hash || location.hash === '#/') renderHome();
+  else if (/^#\/app\//.test(location.hash)) route();
 });
 </script>
 </body>
