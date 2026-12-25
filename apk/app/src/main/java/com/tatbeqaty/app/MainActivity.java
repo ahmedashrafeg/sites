@@ -21,8 +21,25 @@ import android.app.Activity;
 import android.content.Intent;
 import android.net.http.SslError;
 import android.webkit.SslErrorHandler;
+import android.webkit.JavascriptInterface;
+import androidx.work.ExistingPeriodicWorkPolicy;
+import androidx.work.PeriodicWorkRequest;
+import androidx.work.WorkManager;
+import java.util.concurrent.TimeUnit;
 
 public class MainActivity extends Activity {
+
+    private static Context appCtx;
+    public static Context appContext(){ return appCtx; }
+
+    public class AndroidNotify {
+        @JavascriptInterface
+        public void show(String title, String body, String id) {
+            Notifications.show(MainActivity.this, title, body, id);
+        }
+        @JavascriptInterface
+        public void finish() { }
+    }
 
     private WebView web;
     private ValueCallback<Uri[]> filePathCallback;
@@ -34,8 +51,16 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        appCtx = getApplicationContext();
+        Notifications.ensureChannel(this);
+        if (Build.VERSION.SDK_INT >= 33) {
+            try { requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 2001); } catch (Exception ignored) { }
+        }
+        scheduleNotifications();
+
         web = new WebView(this);
         setContentView(web);
+        web.addJavascriptInterface(new AndroidNotify(), "AndroidNotify");
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -61,6 +86,10 @@ public class MainActivity extends Activity {
             @Override
             public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
                 handler.cancel();
+            }
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                try { view.evaluateJavascript("window.tbqBgCheck && window.tbqBgCheck()", null); } catch (Exception ignored) { }
             }
         });
 
@@ -100,6 +129,15 @@ public class MainActivity extends Activity {
         });
 
         web.loadUrl(HOME);
+    }
+
+    private void scheduleNotifications() {
+        try {
+            PeriodicWorkRequest req = new PeriodicWorkRequest.Builder(NotifyWorker.class, 15, TimeUnit.MINUTES)
+                    .setInitialDelay(3, TimeUnit.MINUTES)
+                    .build();
+            WorkManager.getInstance(this).enqueueUniquePeriodicWork("tatbeqaty_notify", ExistingPeriodicWorkPolicy.KEEP, req);
+        } catch (Exception ignored) { }
     }
 
     @Override
