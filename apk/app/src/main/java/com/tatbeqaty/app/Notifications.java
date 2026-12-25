@@ -37,7 +37,7 @@ public class Notifications {
             String b = (body == null) ? "" : body;
 
             NotificationCompat.Builder nb = new NotificationCompat.Builder(c, CHANNEL)
-                    .setSmallIcon(R.drawable.ic_launcher)
+                    .setSmallIcon(R.drawable.ic_stat_tbq)
                     .setContentTitle(t)
                     .setContentText(b)
                     .setStyle(new NotificationCompat.BigTextStyle().bigText(b))

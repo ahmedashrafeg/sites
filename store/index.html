@@ -9,7 +9,8 @@
 <meta property="og:title" content="تطبيقاتي | TATBEQATY 📱">
 <meta property="og:description" content="متجر تطبيقات وألعاب أندرويد مجاني — انشر تطبيقك الآن.">
 <meta property="og:type" content="website">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='14' fill='%237c3aed'/%3E%3Cpath d='M13 17.5h22l-2.5 17.6a3 3 0 0 1-3 2.6H18.5a3 3 0 0 1-3-2.6L13 17.5z' fill='none' stroke='%23fff' stroke-width='2.4'/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" sizes="32x32" href="/sites/store/icon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/sites/store/icon-180.png">
 <style>
 @font-face{font-family:'Cairo';src:url('/sites/agri/fonts/cairo-arabic.woff2') format('woff2');font-weight:200 900;font-display:swap}
 :root{
@@ -173,13 +174,7 @@ footer a{color:var(--dim);font-weight:700}
 <header class="top">
   <div class="topin">
     <a class="brand" href="#/">
-      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
-        <defs><linearGradient id="lgm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2563eb"/><stop offset=".55" stop-color="#7c3aed"/><stop offset="1" stop-color="#db2777"/></linearGradient></defs>
-        <rect width="48" height="48" rx="14" fill="url(#lgm)"/>
-        <path d="M13 17.5h22l-2.5 17.6a3 3 0 0 1-3 2.6H18.5a3 3 0 0 1-3-2.6L13 17.5z" fill="rgba(255,255,255,.16)" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/>
-        <path d="M18.6 17.5v-2.6a5.4 5.4 0 0 1 10.8 0v2.6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>
-        <path d="M24 23.5v6.4m0 0 2.8-2.8M24 29.9l-2.8-2.8" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
+      <img class="logo" src="/sites/store/icon-180.png" alt="تطبيقاتي TATBEQATY">
       <div><h1>تطبيقاتي | TATBEQATY 📱</h1><span>متجر تطبيقات وألعاب مجاني</span></div>
     </a>
     <div class="top-actions"><button class="iconbtn" id="langBtn" title="العربية / English">EN</button><span id="authSlot"></span></div>
@@ -1492,6 +1487,7 @@ function renderCommunity(){
   function draw(){
     listRequests(function(list){
       var box = document.getElementById('rqList'); if (!box) return;
+      list = list.filter(function(r){ return r.status !== 'closed'; });
       if (!list.length){ box.innerHTML = '<div class="hint">مفيش طلبات لسه — كن أول واحد.</div>'; return; }
       box.innerHTML = list.map(function(r){
         return '<div class="devrow"><div style="flex:1;min-width:0"><b style="font-size:13.5px">'+esc(r.title)+'</b>'+
@@ -2010,9 +2006,10 @@ function submitApp(){
 function renderInstall(){
   var v = document.getElementById('view');
   v.innerHTML = '<div class="panel"><h4>ثبّت التطبيق على هاتفك</h4>'+
+    '<img src="/sites/store/icon-180.png" alt="تطبيقاتي" style="width:92px;height:92px;border-radius:24px;display:block;margin:2px auto 14px;box-shadow:0 10px 26px rgba(59,130,246,.32)">'+
     '<p>تطبيق «تطبيقاتي» بيشتغل على أندرويد ٥ وأحدث. نزّل الملف وثبّته، وبعدها تقدر تنزّل أي تطبيق من المتجر من جوه التطبيق.</p>'+
     '<a class="btn primary" href="/sites/store/tatbeqaty.apk" target="_blank" rel="noopener">⬇ ثبّت التطبيق على هاتفك — APK</a>'+
-    '<div class="hint" style="text-align:center;margin-top:8px">الإصدار 1.1.0 • أندرويد ٥ وأحدث — الملف جاهز للتحميل.</div>'+
+    '<div class="hint" style="text-align:center;margin-top:8px">الإصدار 1.2.0 • أندرويد ٥ وأحدث — الملف جاهز للتحميل.</div>'+
     '</div>'+
     '<div class="panel"><h4>خطوات التثبيت</h4><ol class="steps">'+
     '<li>اضغط زرار «ثبّت التطبيق على هاتفك» واستنى الملف ينزل.</li>'+
@@ -2164,6 +2161,7 @@ function renderAdmin(){
         '<div class="field"><label>اسم المطوّر</label><input id="ed_dev" type="text"></div>'+
         '<div style="display:flex;gap:8px"><button class="btn primary" id="ed_save">حفظ ونشر</button><button class="btn ghost" id="ed_cancel">إلغاء</button></div>'+
       '</div></div>'+
+    '<div class="panel"><h4>طلبات المجتمع</h4><div class="hint">«قفل» بيخفي الطلب من الصفحة العامة من غير ما يتمسح.</div><div id="rqAdmin"><div class="hint">بنحمّل…</div></div></div>'+
     '<div class="panel"><h4>التطبيقات المنشورة</h4><div id="pub"><div class="hint">بنحمّل…</div></div></div>'+
     '<div class="panel"><h4>إرسال إشعار للمستخدمين</h4>'+
       '<div class="msg" id="nm"></div>'+
@@ -2206,6 +2204,14 @@ function renderAdmin(){
       if (t.getAttribute('data-rev')){ setStatus(t.getAttribute('data-rev'),'in_review','',function(ok){ toast(ok?'قيد المراجعة':'فشل'); if (ok) notifyForApp(t.getAttribute('data-rev'),'in_review',''); renderAdmin(); }); }
       if (t.getAttribute('data-repres')){ xhr('PATCH', FS+'/reports/'+t.getAttribute('data-repres')+'?updateMask.fieldPaths=status&key='+FB.apiKey, {fields:fsFields({status:'resolved'})}, session().token, function(st){ toast(st===200?'اتقفل':'فشل'); renderAdmin(); }); }
       if (t.getAttribute('data-repdel')){ xhr('DELETE', FS+'/reports/'+t.getAttribute('data-repdel')+'?key='+FB.apiKey, null, session().token, function(st){ toast(st===200?'اتحذف':'فشل'); renderAdmin(); }); }
+      if (t.getAttribute('data-rqclose')){
+        var rc = t.getAttribute('data-rqclose'), ron = t.getAttribute('data-on') === '1';
+        xhr('PATCH', FS+'/requests/'+rc+'?updateMask.fieldPaths=status&key='+FB.apiKey, {fields:fsFields({status: ron ? 'open' : 'closed'})}, session().token, function(st){ toast(st===200?(ron?'اتفتح':'اتقفل'):'فشل'); renderAdmin(); });
+      }
+      if (t.getAttribute('data-rqdel')){
+        if (t.getAttribute('data-confirm') !== '1'){ t.setAttribute('data-confirm','1'); t.textContent = 'تأكيد الحذف؟'; return; }
+        xhr('DELETE', FS+'/requests/'+t.getAttribute('data-rqdel')+'?key='+FB.apiKey, null, session().token, function(st){ toast(st===200?'اتحذف':'فشل'); renderAdmin(); });
+      }
       if (t.getAttribute('data-ban')){
         var bu = t.getAttribute('data-ban'), bv = t.getAttribute('data-bv') === '1';
         xhr('PATCH', FS+'/profiles/'+bu+'?updateMask.fieldPaths=banned&key='+FB.apiKey, {fields:fsFields({banned:!bv})}, session().token, function(st){ toast(st===200?'تم':'فشل'); renderAdmin(); });
@@ -2325,6 +2331,23 @@ function renderAdmin(){
     bind(box);
   });
 
+  function drawRqAdmin(){
+    var rbox = document.getElementById('rqAdmin'); if (!rbox) return;
+    listRequests(function(list){
+      if (!rbox) return;
+      if (!list.length){ rbox.innerHTML = '<div class="hint">مفيش طلبات مجتمع.</div>'; return; }
+      rbox.innerHTML = list.map(function(r){
+        var closed = (r.status === 'closed');
+        return '<div class="devrow"><div style="flex:1;min-width:0"><b style="font-size:13.5px">'+esc(r.title)+'</b>'+
+          (r.note ? '<div class="hint">'+esc(r.note)+'</div>' : '')+
+          '<div class="hint">'+esc(r.userName||'')+' • '+Number(r.votes||0)+' تأييد • '+(closed?'مقفول':'مفتوح')+'</div></div>'+
+          '<button class="mini" data-rqclose="'+esc(r.id)+'" data-on="'+(closed?'1':'0')+'">'+(closed?'فتح':'قفل')+'</button>'+
+          '<button class="mini no" data-rqdel="'+esc(r.id)+'">حذف</button></div>';
+      }).join('');
+      bind(rbox);
+    });
+  }
+  drawRqAdmin();
   var nsend = document.getElementById('n_send');
   if (nsend) nsend.onclick = function(){
     var ti = document.getElementById('n_title').value.trim();
