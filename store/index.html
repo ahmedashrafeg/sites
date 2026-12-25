@@ -196,7 +196,7 @@ var DICT = {
   'سجل دخول عشان تشوف المفضلة وسجل التحميلات.':'Sign in to see your favorites and downloads.',
   'مفيش طلبات في الانتظار':'No pending requests','بنحمّل الطلبات…':'Loading requests…',
   'نشر':'Publish','رفض':'Reject','الصفحة دي للإدارة بس.':'Admins only.',
-  'فيه تحديث متاح':'Update available'
+  'فيه تحديث متاح':'Update available','انشر تطبيقك على':'Publish on'
 };
 function t(s){
   if (LANG !== 'en') return s;
@@ -214,7 +214,12 @@ function translateDom(root){
     if (!raw || !raw.trim()) continue;
     var lead = raw.match(/^\s*/)[0], trail = raw.match(/\s*$/)[0];
     var key = raw.trim();
-    if (DICT[key] !== undefined) n.nodeValue = lead + DICT[key] + trail;
+    if (DICT[key] !== undefined){ n.nodeValue = lead + DICT[key] + trail; continue; }
+    var mm = key.match(/^([^\u0621-\u064Aa-zA-Z0-9]+)([\s\S]+)$/);
+    if (mm){
+      var core = mm[2].trim();
+      if (DICT[core] !== undefined){ n.nodeValue = lead + mm[1] + DICT[core] + trail; }
+    }
   }
   var els = root.querySelectorAll ? root.querySelectorAll('[placeholder],[title]') : [];
   for (var j=0;j<els.length;j++){
