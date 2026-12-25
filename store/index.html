@@ -42,6 +42,8 @@ header.top{position:sticky;top:0;z-index:40;background:rgba(10,15,29,.86);backdr
 .hero h2 b{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
 .hero p{margin:0 auto;color:var(--dim);font-size:14px;max-width:520px}
 .cta-big{display:flex;flex-direction:column;align-items:center;gap:8px;margin:18px 0 8px}
+.apkdl{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;max-width:420px;margin:0 auto 14px;padding:16px 22px;border-radius:15px;font-weight:900;font-size:16.5px;color:#fff;text-decoration:none;background:linear-gradient(135deg,#16a34a,#0d9488);box-shadow:0 10px 26px rgba(13,148,136,.35)}
+.apkdl:active{transform:scale(.99)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:15px 26px;border-radius:15px;font-weight:900;font-size:16px;border:0}
 .btn.primary{background:var(--grad);color:#fff;box-shadow:0 10px 26px rgba(59,130,246,.35);width:100%;max-width:420px}
 .btn.ghost{background:var(--card);color:var(--txt);border:1px solid var(--line)}
@@ -81,7 +83,9 @@ header.top{position:sticky;top:0;z-index:40;background:rgba(10,15,29,.86);backdr
 .field textarea{min-height:96px;resize:vertical}
 .field .hint{font-size:11px;color:var(--dim2);margin-top:4px}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-@media (max-width:520px){.row2{grid-template-columns:1fr}}
+@media (max-width:520px){.row2{grid-template-columns:1fr}
+  .apkdl{font-size:18px;padding:18px 20px;max-width:100%;border-radius:16px}
+  .apkdl.top{margin:0 auto 10px}}
 .msg{border-radius:12px;padding:11px 14px;font-size:13px;font-weight:700;margin:10px 0;display:none}
 .msg.err{display:block;background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.3);color:#fca5a5}
 .msg.ok{display:block;background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.3);color:#86efac}
@@ -201,6 +205,9 @@ var DICT = {
   'آخر تحديث:':'Last updated:',
   'الصلاحيات:':'Permissions:',
   '⭐ مميزة':'⭐ Featured',
+  '⬇ تنزيل تطبيق المتجر — APK':'⬇ Download the store app — APK',
+  '⬇ تنزيل التطبيق':'⬇ Download the app',
+  '⬇ التطبيق':'⬇ App',
   'مفيش تطبيقات تانية لسه.':'No other apps yet.',
   'ابدأ المراجعة':'Start review',
   '👁 ابدأ المراجعة':'👁 Start review',
@@ -568,6 +575,7 @@ function renderHome(){
     '<a class="btn primary" href="#/publish">🚀 انشر تطبيقك</a>'+
     '<span class="cta-note">مجاني • مراجعة خلال ٣ أيام • تحميل مباشر APK</span>'+
   '</div>'+
+  '<a class="apkdl top" href="/sites/store/tatbeqaty.apk" target="_blank" rel="noopener">⬇ تنزيل تطبيق المتجر — APK</a>'+
   '<div class="searchbar"><input id="q" type="search" placeholder="ابحث عن تطبيق أو لعبة..." value="'+esc(state.q)+'"><span class="sicon">🔍</span></div>'+
   '<div class="chips" id="chips">'+CATS_ALL.map(function(c){ return '<button class="chip '+(state.cat===c.id?'on':'')+'" data-cat="'+c.id+'">'+c.icon+' '+c.label+'</button>'; }).join('')+'</div>'+
   '<div class="chips" id="sorts" style="padding-bottom:6px">'+
@@ -600,7 +608,7 @@ function renderHome(){
       (mainList.length ? mainList.map(cardHTML).join('') : '<div class="hint" style="padding:8px 0">مفيش تطبيقات تانية لسه.</div>')+'</div>'+
       (pages.done ? '' : '<div style="text-align:center;margin:6px 0 14px"><button class="btn ghost small" id="moreBtn">تحميل المزيد</button></div>');
   }
-  html += '<footer>تطبيقاتي | TATBEQATY 📱 — <a href="#/about">عن المتجر</a> • <a href="#/install">ثبّت التطبيق</a></footer>';
+  html += '<footer>تطبيقاتي | TATBEQATY 📱 — <a href="#/about">عن المتجر</a> • <a href="#/install">ثبّت التطبيق</a> • <a href="/sites/store/tatbeqaty.apk" target="_blank" rel="noopener">⬇ تنزيل التطبيق</a></footer>';
   v.innerHTML = html;
 
   var inp = document.getElementById('q');
@@ -805,7 +813,8 @@ function renderProfile(){
   var v = document.getElementById('view');
   var s = session();
   if (!s){ v.innerHTML = '<div class="panel"><h4>حسابي</h4><p>سجل دخول عشان تشوف حسابك.</p><a class="btn primary" href="#/login">دخول</a></div>'; return; }
-  v.innerHTML = '<div class="panel"><h4>حسابي</h4>'+
+  v.innerHTML = '<a class="apkdl top" href="/sites/store/tatbeqaty.apk" target="_blank" rel="noopener">⬇ تنزيل تطبيق المتجر — APK</a>'+
+    '<div class="panel"><h4>حسابي</h4>'+
       '<div class="msg" id="pm"></div>'+
       '<div style="display:flex;gap:12px;align-items:center;margin-bottom:12px">'+
         '<div class="tile" style="width:56px;height:56px;font-size:24px">'+esc((s.name||s.email||'م').slice(0,1))+'</div>'+
@@ -816,6 +825,7 @@ function renderProfile(){
       '<div id="p_stats" class="hint" style="margin-top:12px">…</div>'+
     '</div>'+
     '<div class="panel"><h4>روابط سريعة</h4>'+
+      '<a class="btn ghost small" href="/sites/store/tatbeqaty.apk" target="_blank" rel="noopener" style="margin-bottom:8px">⬇ تنزيل تطبيق المتجر — APK</a>'+
       '<a class="btn ghost small" href="#/mine" style="margin-bottom:8px">مكتبتي (المفضلة وسجل التحميلات)</a>'+
       '<a class="btn ghost small" href="'+(isAdminUser()?'#/admin':'#/myapps')+'" style="margin-bottom:8px">'+(isAdminUser()?'لوحة المراجعة':'تطبيقي')+'</a>'+
       '<button class="btn ghost small" id="p_out">خروج من الحساب</button>'+
@@ -1197,9 +1207,9 @@ function showMsg(id, text, cls){ var m = document.getElementById(id); if (!m) re
 /* ---------- الهيدر: حالة الدخول ---------- */
 function refreshAuthSlot(){
   var s = session(), box = document.getElementById('authSlot');
-  if (!s){ box.innerHTML = '<a class="iconbtn" href="#/login">دخول</a>'; return; }
+  if (!s){ box.innerHTML = '<a class="iconbtn" href="/sites/store/tatbeqaty.apk" target="_blank" rel="noopener">⬇ التطبيق</a><a class="iconbtn" href="#/login">دخول</a>'; return; }
   var label = isAdminUser() ? 'لوحة المراجعة' : 'تطبيقي';
-  box.innerHTML = '<a class="iconbtn" href="#/mine">مكتبتي</a><a class="iconbtn" href="'+(isAdminUser()?'#/admin':'#/myapps')+'">'+label+'</a><button class="iconbtn" id="outBtn">خروج</button>';
+  box.innerHTML = '<a class="iconbtn" href="/sites/store/tatbeqaty.apk" target="_blank" rel="noopener">⬇ التطبيق</a><a class="iconbtn" href="#/mine">مكتبتي</a><a class="iconbtn" href="'+(isAdminUser()?'#/admin':'#/myapps')+'">'+label+'</a><button class="iconbtn" id="outBtn">خروج</button>';
   document.getElementById('outBtn').onclick = function(){ clearSession(); refreshAuthSlot(); toast('تم الخروج'); location.hash = '#/'; };
 }
 
