@@ -477,6 +477,7 @@ function renderHome(){
     var b = e.target.closest ? e.target.closest('[data-cat]') : null;
     if (!b) return; state.cat = b.getAttribute('data-cat'); renderHome();
   };
+  translateDom(v);
 }
 
 function renderApp(id){
