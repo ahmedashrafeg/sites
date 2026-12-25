@@ -863,7 +863,10 @@ function renderAdmin(){
       if (t.getAttribute('data-ok')){ setStatus(t.getAttribute('data-ok'),'published','',function(ok){ toast(ok?'تم النشر':'فشل'); renderAdmin(); }); }
       if (t.getAttribute('data-no')){ setStatus(t.getAttribute('data-no'),'rejected','مخالف لسياسة النشر',function(ok){ toast(ok?'تم الرفض':'فشل'); renderAdmin(); }); }
       if (t.getAttribute('data-del')){
-        if (!confirm('حذف التطبيق نهائيًا؟')) return;
+        if (t.getAttribute('data-confirm') !== '1'){
+          t.setAttribute('data-confirm','1'); t.textContent = 'تأكيد الحذف؟';
+          return;
+        }
         deleteApp(t.getAttribute('data-del'), function(ok){ toast(ok?'اتحذف':'فشل الحذف'); renderAdmin(); });
       }
       if (t.getAttribute('data-feat')){
