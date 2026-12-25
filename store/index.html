@@ -1178,14 +1178,18 @@ function renderPublish(){
   if (!PUB.data.appType) PUB.data.appType = 'app';
   v.innerHTML = '<div class="panel"><h4>'+(PUB.editId ? 'تعديل بيانات التطبيق' : 'انشر تطبيقك')+'</h4>'+
     '<div class="msg" id="m"></div>'+
-    '<div class="bar">'+[1,2,3,4,5].map(function(n){ return '<i class="'+(PUB.step>=n?'on':'')+'"></i>'; }).join('')+'</div>'+
-    '<div class="hint" style="margin:2px 0 12px">خطوة '+PUB.step+' من ٥ — '+
+    '<div class="bar" id="pubBar">'+[1,2,3,4,5].map(function(n){ return '<i class="'+(PUB.step>=n?'on':'')+'"></i>'; }).join('')+'</div>'+
+    '<div class="hint" id="pubStepLbl" style="margin:2px 0 12px">خطوة '+PUB.step+' من ٥ — '+
       ['المنصة','نوع التطبيق','بيانات التطبيق','ملفات وروابط','مراجعة وإرسال'][PUB.step-1]+'</div>'+
     '<div id="pubstep"></div></div>';
   drawPubStep();
 }
 function drawPubStep(){
   var box = document.getElementById('pubstep'); if (!box) return;
+  var lbl = document.getElementById('pubStepLbl');
+  if (lbl) lbl.textContent = 'خطوة ' + PUB.step + ' من ٥ — ' + ['المنصة','نوع التطبيق','بيانات التطبيق','ملفات وروابط','مراجعة وإرسال'][PUB.step-1];
+  var bar = document.getElementById('pubBar');
+  if (bar){ var ds = bar.querySelectorAll('i'); for (var bi=0; bi<ds.length; bi++){ ds[bi].className = (PUB.step >= (bi+1)) ? 'on' : ''; } }
   var d = PUB.data, h = '';
   if (PUB.step === 1){
     h = '<div class="picks">'+PLATFORMS.map(function(p){ return pickBtn(d.platform===p.id, p.id, p.icon, p.label, p.id==='android'?'ملف APK':(p.id==='ios'?'App Store أو TestFlight':'رابط التطبيق')); }).join('')+'</div>'+
@@ -1361,12 +1365,11 @@ function pubSubmit(){
 
 /* ---------- المجتمع: طلبات واقتراحات ---------- */
 function listRequests(cb){
-  xhr('GET', FS + '/requests?pageSize=60&key=' + FB.apiKey, null, null, function(st, d){
-    var out = [];
-    if (st === 200 && d && d.documents){ for (var i=0;i<d.documents.length;i++) out.push(docToObj(d[i])); }
+  fetch(FS + '/requests?pageSize=60&key=' + FB.apiKey).then(function(r){ return r.json(); }).then(function(d){
+    var out = (d && d.documents) ? d.documents.map(docToObj) : [];
     out.sort(function(a,b){ return Number(b.votes||0)-Number(a.votes||0) || (b.createdAt||'').localeCompare(a.createdAt||''); });
     cb(out);
-  });
+  }).catch(function(){ cb([]); });
 }
 function addRequest(title, note, cb){
   var s = session(); if (!s){ cb('لازم تسجل دخول'); return; }
@@ -1643,9 +1646,17 @@ function renderMyApps(){
         '</div>'+
         '<div style="display:flex;gap:6px;flex-wrap:wrap">'+
           (a.status==='published' ? '<a class="mini" href="#/app/'+esc(a.id)+'">صفحة التطبيق</a>' : '')+
+          '<button class="mini" data-share="'+esc(a.id)+'">🔗 شارك</button>'+
           '<a class="mini" href="#/edit/'+esc(a.id)+'">✏️ تعديل</a>'+
         '</div></div>';
     }
+    box.onclick = function(e){
+      var t = e.target; var id = t.getAttribute && t.getAttribute('data-share');
+      if (!id) return;
+      var u = appUrl(id);
+      if (navigator.share){ navigator.share({title:'تطبيقي على تطبيقاتي', url:u}).catch(function(){}); return; }
+      try{ navigator.clipboard.writeText(u); toast('اتنسخ لينك التطبيق'); }catch(err){ toast(u); }
+    };
     box.innerHTML = (pub.length ? '<div class="grp">منشور</div>' + pub.map(row).join('') : '') +
       (pend.length ? '<div class="grp">قيد المراجعة</div>' + pend.map(row).join('') : '') +
       (rej.length ? '<div class="grp">مرفوض</div>' + rej.map(row).join('') : '');
