@@ -856,7 +856,7 @@ function renderHome(){
     '</div>'+
     shareRow(storeUrl(), 'تطبيقاتي | TATBEQATY 📱')+
     '</div>';
-  html += '<footer>تطبيقاتي | TATBEQATY 📱 — <a href="#/about">عن المتجر</a> • <a href="#/install">ثبّت التطبيق</a> • <a href="#/community">المجتمع</a> • <a href="#/stats">إحصائيات</a> • <a href="#/rewards">نقاطي</a> • <a href="#/privacy">سياسة الخصوصية</a> • <a href="#/terms">شروط الاستخدام</a> • <a href="/sites/store/tatbeqaty.apk" target="_blank" rel="noopener">⬇ تنزيل التطبيق</a></footer>';
+  html += '<footer>تطبيقاتي | TATBEQATY 📱 — <a href="#/about">عن المتجر</a> • <a href="#/install">ثبّت التطبيق</a> • <a href="#/community">المجتمع</a> • <a href="#/support">الدعم</a> • <a href="#/transparency">الشفافية</a> • <a href="#/stats">إحصائيات</a> • <a href="#/rewards">نقاطي</a> • <a href="#/privacy">سياسة الخصوصية</a> • <a href="#/terms">شروط الاستخدام</a> • <a href="/sites/store/tatbeqaty.apk" target="_blank" rel="noopener">⬇ تنزيل التطبيق</a></footer>';
   v.innerHTML = html;
 
   var inp = document.getElementById('q');
@@ -1847,6 +1847,113 @@ function renderRewards(){
 
 /* ---------- إحصائيات عامة ---------- */
 var STATS_RETRY = false;
+/* ---------- مركز الدعم ---------- */
+var TICKET_TYPES = [['download','تحميل / تثبيت'],['account','حساب'],['app','تطبيق'],['dev','حساب مطوّر'],['earnings','أرباح'],['technical','مشكلة تقنية']];
+var TICKET_STATUS = {open:'جديد', in_review:'قيد المراجعة', resolved:'تم الحل'};
+function ticketTypeLabel(t){ for (var i=0;i<TICKET_TYPES.length;i++){ if (TICKET_TYPES[i][0]===t) return TICKET_TYPES[i][1]; } return t||'—'; }
+function renderSupport(){
+  var v = document.getElementById('view'); var s = session();
+  var form = s
+    ? '<div class="panel"><h4>تذكرة جديدة</h4>'+
+        '<div class="msg" id="tk_m"></div>'+
+        '<div class="row2">'+
+          '<div class="field"><label>نوع المشكلة</label><select id="tk_type">'+TICKET_TYPES.map(function(t){ return '<option value="'+t[0]+'">'+esc(t[1])+'</option>'; }).join('')+'</select></div>'+
+          '<div class="field"><label>الموضوع</label><input id="tk_subject" type="text" maxlength="120" placeholder="ملخص في سطر"></div>'+
+        '</div>'+
+        '<div class="field"><label>التفاصيل</label><textarea id="tk_body" rows="4" maxlength="1500" placeholder="اشرح المشكلة بالتفصيل"></textarea></div>'+
+        '<div class="field"><label>روابط صور توضيحية (اختياري — لينك في كل سطر، ٣ كحد أقصى)</label><textarea id="tk_imgs" rows="2" style="direction:ltr" placeholder="https://..."></textarea></div>'+
+        '<button class="btn primary" id="tk_send">إرسال التذكرة</button>'+
+      '</div>'
+    : '<div class="panel"><h4>مركز الدعم</h4><p>سجل دخول عشان تفتح تذكرة وتتابع ردودنا.</p><a class="btn primary" href="#/login">دخول</a></div>';
+  v.innerHTML = form +
+    '<div class="panel"><h4>تذاكري</h4><div id="tkList">'+(s?'<div class="hint">بنحمّل…</div>':'<div class="hint">سجل دخول عشان تشوف تذاكرك.</div>')+'</div></div>'+
+    '<div class="panel"><h4>قبل ما تفتح تذكرة</h4><ul class="steps">'+
+      '<li>لو المشكلة في تطبيق، جرّب تحديثه من صفحته الأول.</li>'+
+      '<li>لو التطبيق مش بيثبت: اسمح للمتصفح بالتثبيت من «مصادر غير معروفة».</li>'+
+      '<li>لو المشكلة في حسابك، اكتب الإيميل اللي سجلت بيه في التفاصيل.</li>'+
+      '<li>الرد بيوصلك هنا وفي الإشعارات، ومش بنطلب منك كلمة سر أبدًا.</li></ul></div>';
+  if (!s) return;
+  var send = document.getElementById('tk_send');
+  if (send) send.onclick = function(){
+    var type = document.getElementById('tk_type').value;
+    var subj = (document.getElementById('tk_subject').value||'').trim();
+    var body = (document.getElementById('tk_body').value||'').trim();
+    var imgs = (document.getElementById('tk_imgs').value||'').split('\n').map(function(x){ return x.trim(); }).filter(function(x){ return x.indexOf('http')===0; }).slice(0,3).join('\n');
+    if (!subj || !body){ showMsg('tk_m','اكتب الموضوع والتفاصيل','err'); return; }
+    send.disabled = true;
+    var ref = 'TBQ-' + Date.now().toString(36).toUpperCase().slice(-6);
+    var id = 'tk' + Date.now().toString(36) + Math.random().toString(36).slice(2,5);
+    var doc = {userId:s.uid, userEmail:s.email||'', type:type, subject:subj, body:body, images:imgs, status:'open', reply:'', ref:ref, createdAt:new Date().toISOString(), updatedAt:new Date().toISOString()};
+    xhr('PATCH', FS+'/tickets/'+encodeURIComponent(id)+'?key='+FB.apiKey, {fields:fsFields(doc)}, s.token, function(st){
+      send.disabled = false;
+      if (st === 200){ showMsg('tk_m','اتفتحت التذكرة — رقم المتابعة '+ref,'ok'); loadMyTickets(); }
+      else showMsg('tk_m','الإرسال فشل ('+st+')','err');
+    });
+  };
+  loadMyTickets();
+}
+function loadMyTickets(){
+  var s = session(); if (!s) return;
+  var box = document.getElementById('tkList'); if (!box) return;
+  var q = {structuredQuery:{from:[{collectionId:'tickets'}], where:{fieldFilter:{field:{fieldPath:'userId'}, op:'EQUAL', value:{stringValue:s.uid}}}, limit:50}};
+  xhr('POST', FS+':runQuery?key='+FB.apiKey, q, s.token, function(st, d){
+    var box2 = document.getElementById('tkList'); if (!box2) return;
+    var rows = [];
+    if (st === 200 && d){ for (var i=0;i<d.length;i++){ if (d[i].document) rows.push(docToObj(d[i].document)); } }
+    if (!rows.length){ box2.innerHTML = '<div class="hint">مفيش تذاكر لسه.</div>'; return; }
+    rows.sort(function(a,b){ return String(b.createdAt||'').localeCompare(String(a.createdAt||'')); });
+    box2.innerHTML = rows.map(function(t){
+      var stc = t.status==='resolved' ? 'ok' : (t.status==='in_review' ? '' : '');
+      return '<div style="padding:10px 0;border-top:1px solid var(--line)">'+
+        '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:13.5px">'+esc(t.subject||'')+'</b>'+
+        '<span class="tag">'+esc(ticketTypeLabel(t.type))+'</span>'+
+        '<span class="tag">'+esc(TICKET_STATUS[t.status]||t.status||'')+'</span>'+
+        '<span class="hint" style="margin-inline-start:auto">'+esc(t.ref||'')+' • '+esc(fmtDate(t.createdAt))+'</span></div>'+
+        '<div class="hint" style="margin-top:4px;white-space:pre-wrap">'+esc(t.body||'')+'</div>'+
+        (t.reply ? '<div class="msg ok" style="display:block;margin-top:8px"><b>رد الدعم:</b> '+esc(t.reply)+'</div>' : '')+
+        '</div>';
+    }).join('');
+  });
+}
+
+/* ---------- مركز الشفافية ---------- */
+function renderTransparency(){
+  var v = document.getElementById('view'); var s = session();
+  v.innerHTML = '<div class="panel"><h4>مركز الشفافية</h4>'+
+      '<p class="hint">كل تطبيق في المتجر بيتراجع قبل النشر. هنا بنقولك حالة المراجعة، وآخر تاريخ مراجعة، وإيه الأذونات اللي المطوّر أعلنها — والأذونات <b>معلنة من المطوّر ومراجعة بشريًا، مش مفحوصة آليًا</b>.</p>'+
+      '<div id="trStats" class="hint">…</div></div>'+
+    '<div class="panel"><h4>سياسة المراجعة</h4><ul class="steps">'+
+      '<li>المراجعة خلال ٣ أيام كحد أقصى من وقت الإرسال.</li>'+
+      '<li>التطبيق بيترفض لو فيه محتوى مقرصن، أو صلاحيات مش مبررة، أو محتوى مخالف.</li>'+
+      '<li>سبب الرفض بيظهر لصاحب التطبيق في «تطبيقي».</li>'+
+      '<li>أي مستخدم يقدر يبلّغ عن أي تطبيق من صفحته، والبلاغ بيتراجع من الإدارة.</li>'+
+      '<li>المتجر مجاني بالكامل، ومفيش أي مدفوعات أو ضمانات مالية جوه المنصة.</li></ul></div>'+
+    '<div class="panel"><h4>حالة التطبيقات</h4><div id="trList"><div class="hint">بنحمّل…</div></div></div>';
+  listPublished(function(pub){
+    var st = document.getElementById('trStats');
+    if (!isAdminUser()){ if (st) st.innerHTML = 'تطبيقات منشورة: <b>'+pub.length+'</b>'; return; }
+    var q = {structuredQuery:{from:[{collectionId:'apps'}], where:{fieldFilter:{field:{fieldPath:'status'}, op:'EQUAL', value:{stringValue:'submitted'}}}, limit:200}};
+    xhr('POST', FS+':runQuery?key='+FB.apiKey, q, s?s.token:null, function(st2, d2){
+      var pending = 0;
+      if (st2 === 200 && d2){ for (var i=0;i<d2.length;i++){ if (d2[i].document) pending++; } }
+      if (st) st.innerHTML = 'تطبيقات منشورة: <b>'+pub.length+'</b> • قيد المراجعة: <b>'+pending+'</b>';
+    });
+    var box = document.getElementById('trList');
+    if (!box) return;
+    if (!pub.length){ box.innerHTML = '<div class="hint">مفيش تطبيقات منشورة لسه.</div>'; return; }
+    box.innerHTML = pub.map(function(a){
+      var perm = (a.permissions||'').trim();
+      return '<div style="padding:10px 0;border-top:1px solid var(--line)">'+
+        '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><a href="#/app/'+esc(a.id)+'"><b>'+esc(a.name)+'</b></a>'+
+        (a.verified?'<span class="tag" style="color:#4ade80">✓ موثّق</span>':'')+
+        '<span class="tag">منشور</span>'+
+        '<span class="hint" style="margin-inline-start:auto">آخر مراجعة: '+esc(fmtDate(a.publishedAt||a.updatedAt||a.createdAt))+'</span></div>'+
+        '<div class="hint" style="margin-top:4px">'+(perm ? 'الأذونات المعلنة: '+esc(perm) : 'المطوّر مأعلنش أذونات.')+'</div>'+
+        '</div>';
+    }).join('');
+  });
+}
+
 function renderStats(){
   var v = document.getElementById('view');
   var apps = state.apps || [];
@@ -2983,6 +3090,7 @@ function renderAdmin(){
       '<div class="field"><label>كود البانر السفلي (تحت المحتوى)</label><textarea id="adc_bottom" rows="3" style="direction:ltr;text-align:left"></textarea></div>'+
       '<div class="field"><label>كود بانر صفحة التطبيق</label><textarea id="adc_app" rows="3" style="direction:ltr;text-align:left"></textarea></div>'+
       '<button class="btn ghost small" id="adc_save">حفظ أكواد الإعلانات</button><div class="msg" id="adcm"></div></div>'+
+    '<div class="panel"><h4>تذاكر الدعم</h4><div class="msg" id="tkm"></div><div id="tkAdmin"><div class="hint">بنحمّل…</div></div></div>'+
     '<div class="panel"><h4>نسخة احتياطية</h4><p class="hint">تنزيل كل بيانات المتجر في ملف JSON واحد (تطبيقات، مستخدمين، بلاغات، إشعارات، تحميلات، تقييمات).</p>'+
       '<button class="btn ghost small" id="bk_btn">⬇ تنزيل نسخة احتياطية</button></div>'+
     '<div class="panel"><h4>البلاغات</h4><div id="reps"><div class="hint">بنحمّل…</div></div></div>'+
@@ -3066,6 +3174,66 @@ function renderAdmin(){
     if (sk) sk.value = cfg.sbKey || SB_KEY;
     if (sbk) sbk.value = cfg.sbBucket || SB_BUCKET;
   });
+  function drawTickets(){
+    var box = document.getElementById('tkAdmin'); if (!box) return;
+    xhr('POST', FS+':runQuery?key='+FB.apiKey, {structuredQuery:{from:[{collectionId:'tickets'}], limit:100}}, session().token, function(st, d){
+      var b2 = document.getElementById('tkAdmin'); if (!b2) return;
+      var rows = [];
+      if (st === 200 && d){ for (var i=0;i<d.length;i++){ if (d[i].document){ var o = docToObj(d[i].document); o.__id = d[i].document.name.split('/').pop(); rows.push(o); } } }
+      if (!rows.length){ b2.innerHTML = '<div class="hint">مفيش تذاكر.</div>'; return; }
+      rows.sort(function(a,b){ return String(b.createdAt||'').localeCompare(String(a.createdAt||'')); });
+      b2.innerHTML = rows.map(function(t){
+        return '<div style="padding:10px 0;border-top:1px solid var(--line)">'+
+          '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><b style="font-size:13px">'+esc(t.subject||'')+'</b>'+
+          '<span class="tag">'+esc(ticketTypeLabel(t.type))+'</span>'+
+          '<span class="tag">'+esc(TICKET_STATUS[t.status]||t.status||'')+'</span>'+
+          '<span class="hint" style="margin-inline-start:auto">'+esc(t.ref||'')+' • '+esc(t.userEmail||'')+'</span></div>'+
+          '<div class="hint" style="white-space:pre-wrap;margin:4px 0">'+esc(t.body||'')+'</div>'+
+          (t.images ? '<div class="hint" style="direction:ltr;text-align:left">'+esc(t.images).replace(/\n/g,'<br>')+'</div>' : '')+
+          (t.reply ? '<div class="msg ok" style="display:block;margin:6px 0"><b>الرد:</b> '+esc(t.reply)+'</div>' : '')+
+          '<div class="field" style="margin-top:6px"><input id="tkr_'+esc(t.__id)+'" type="text" placeholder="اكتب رد (هيوصل للمستخدم كإشعار)" value="'+esc(t.reply||'')+'"></div>'+
+          '<div style="display:flex;gap:6px;flex-wrap:wrap">'+
+            '<button class="mini" data-tkr="'+esc(t.__id)+'">💬 إرسال الرد</button>'+
+            '<button class="mini" data-tkst="'+esc(t.__id)+'" data-st="in_review">قيد المراجعة</button>'+
+            '<button class="mini ok" data-tkst="'+esc(t.__id)+'" data-st="resolved">تم الحل</button>'+
+            '<button class="mini no" data-tkdel="'+esc(t.__id)+'">حذف</button>'+
+          '</div></div>';
+      }).join('');
+      b2.onclick = function(e){
+        var t = e.target;
+        var rId = t.getAttribute('data-tkr');
+        if (rId){
+          var inp = document.getElementById('tkr_'+rId);
+          var val = inp ? inp.value.trim() : '';
+          if (!val){ showMsg('tkm','اكتب الرد الأول','err'); return; }
+          xhr('PATCH', FS+'/tickets/'+encodeURIComponent(rId)+'?key='+FB.apiKey+'&updateMask.fieldPaths=reply&updateMask.fieldPaths=status&updateMask.fieldPaths=updatedAt', {fields:fsFields({reply:val, status:'resolved', updatedAt:new Date().toISOString()})}, session().token, function(st){
+            if (st !== 200){ showMsg('tkm','الرد فشل ('+st+')','err'); return; }
+            xhr('GET', FS+'/tickets/'+encodeURIComponent(rId)+'?key='+FB.apiKey, null, session().token, function(g, doc){
+              var uid = doc && doc.fields && doc.fields.userId ? doc.fields.userId.stringValue : '';
+              if (uid){
+                createNotification({userId:uid, title:'رد على تذكرتك', body:val.slice(0,180), type:'ticket', ref:rId, createdAt:new Date().toISOString()});
+              }
+              logAudit('ticket.reply', rId, '');
+              showMsg('tkm','اتبعت الرد ✅','ok');
+              drawTickets();
+            });
+          });
+        }
+        var sId = t.getAttribute('data-tkst');
+        if (sId){
+          var stv = t.getAttribute('data-st');
+          xhr('PATCH', FS+'/tickets/'+encodeURIComponent(sId)+'?key='+FB.apiKey+'&updateMask.fieldPaths=status&updateMask.fieldPaths=updatedAt', {fields:fsFields({status:stv, updatedAt:new Date().toISOString()})}, session().token, function(st){
+            if (st === 200){ logAudit('ticket.status', sId, stv); toast('اتحدّثت الحالة'); drawTickets(); } else toast('فشل ('+st+')');
+          });
+        }
+        var dId = t.getAttribute('data-tkdel');
+        if (dId){
+          if (t.getAttribute('data-confirm') !== '1'){ t.setAttribute('data-confirm','1'); t.textContent='تأكيد الحذف؟'; return; }
+          xhr('DELETE', FS+'/tickets/'+encodeURIComponent(dId)+'?key='+FB.apiKey, null, session().token, function(st){ toast(st===200?'اتحذفت':'فشل'); drawTickets(); });
+        }
+      };
+    });
+  }
   function drawAds(){
     var box = document.getElementById('adsList'); if (!box) return;
     xhr('GET', FS + '/meta/ads?key=' + FB.apiKey, null, session().token, function(st, d){
@@ -3090,6 +3258,7 @@ function renderAdmin(){
     });
   }
   drawAds();
+  drawTickets();
   var adAdd = document.getElementById('ad_add');
   if (adAdd) adAdd.onclick = function(){
     var ti = (document.getElementById('ad_title').value||'').trim();
@@ -3411,6 +3580,8 @@ function route(){
   else if (/^#\/community/.test(h)) renderCommunity();
   else if (/^#\/rewards/.test(h)) renderRewards();
   else if (/^#\/stats/.test(h)) renderStats();
+  else if (/^#\/support/.test(h)) renderSupport();
+  else if (/^#\/transparency/.test(h)) renderTransparency();
   else if (/^#\/earnings/.test(h)) renderEarnings();
   else if (/^#\/edit\//.test(h)) renderEdit(decodeURIComponent(h.replace(/^#\/edit\//,'')));
   else if (/^#\/dev\//.test(h)) renderDev(decodeURIComponent(h.replace(/^#\/dev\//,'')));
