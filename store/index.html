@@ -2183,6 +2183,30 @@ function renderEdit(appId){
     renderPublish();
   });
 }
+/* ---------- متابعة المطوّرين + صفحة المطور (بيانات حقيقية) ---------- */
+function followId(follower, dev){ return String(follower)+'_'+String(dev); }
+function devDocGet(uid, cb){
+  xhr('GET', FS+'/devs/'+encodeURIComponent(uid)+'?key='+FB.apiKey, null, session()?session().token:null, function(st,d){
+    cb(st===200 && d ? docToObj(d) : null);
+  });
+}
+function followState(devUid, cb){
+  var s=session(); if(!s){ cb(false); return; }
+  xhr('GET', FS+'/follows/'+encodeURIComponent(followId(s.uid,devUid))+'?key='+FB.apiKey, null, s.token, function(st){ cb(st===200); });
+}
+function setFollow(devUid, on, cb){
+  var s=session(); if(!s){ cb(false,'login'); return; }
+  var url=FS+'/follows/'+encodeURIComponent(followId(s.uid,devUid))+'?key='+FB.apiKey;
+  if (on){ xhr('PATCH', url, {fields:fsFields({followerId:s.uid, devId:devUid, createdAt:new Date().toISOString()})}, s.token, function(st){ cb(st===200, st); }); }
+  else { xhr('DELETE', url, null, s.token, function(st){ cb(st===200||st===404, st); }); }
+}
+function countFollowers(devUid, cb){
+  var q={structuredQuery:{from:[{collectionId:'follows'}],where:{fieldFilter:{field:{fieldPath:'devId'},op:'EQUAL',value:{stringValue:devUid}}},limit:500}};
+  xhr('POST', FS+':runQuery?key='+FB.apiKey, q, session()?session().token:null, function(st,d){
+    var n=0; if(st===200&&d){ for(var i=0;i<d.length;i++){ if(d[i].document) n++; } }
+    cb(n, st);
+  });
+}
 function renderDev(uid){
   var v = document.getElementById('view');
   v.innerHTML = '<div class="panel"><h4>صفحة المطور</h4><div id="devp"><div class="hint">بنحمّل…</div></div></div>';
@@ -2192,14 +2216,37 @@ function renderDev(uid){
     var list = [];
     if (st === 200 && d){ for (var i=0;i<d.length;i++){ if (d[i].document) list.push(docToObj(d[i].document)); } }
     var pub = list.filter(function(a){ return a.status==='published'; });
-    if (!pub.length){ box.innerHTML = '<div class="hint">مفيش تطبيقات منشورة للمطور ده.</div>'; return; }
-    var name = pub[0].developerName || uid;
-    var fw = isFollowing(uid);
-    box.innerHTML = '<div style="margin-bottom:10px"><b style="font-size:16px">'+esc(name)+'</b><div class="hint">'+pub.length+' تطبيق منشور</div>'+
-      '<button class="btn ghost small" id="followBtn" style="margin-top:8px">'+(fw?'✓ بتتابعه':'+ تابع المطوّر')+'</button></div>'+
-      pub.map(function(a){ return '<div style="padding:8px 0;border-top:1px solid var(--line)"><a href="#/app/'+esc(a.id)+'"><b>'+esc(a.name)+'</b></a><div style="font-size:12px;color:var(--dim2)">'+esc(CATNAME[a.category]||'')+' • v'+esc(a.version||'')+' • ⬇ '+Number(a.downloads||0)+'</div></div>'; }).join('');
-    var fb2 = document.getElementById('followBtn');
-    if (fb2) fb2.onclick = function(){ var now = toggleFollow(uid); fb2.textContent = now ? '✓ بتتابعه' : '+ تابع المطوّر'; toast(now ? 'بتتابع المطوّر' : 'ألغيت المتابعة'); };
+    var fallbackName = (pub[0] && pub[0].developerName) || uid;
+    devDocGet(uid, function(dev){
+      var name = (dev && dev.name) || fallbackName;
+      var verified = !!(dev && dev.verified);
+      var bio = (dev && dev.bio) || '';
+      countFollowers(uid, function(fn){
+        followState(uid, function(following){
+          var rows = pub.length
+            ? pub.map(function(a){
+                return '<div style="padding:8px 0;border-top:1px solid var(--line)"><a href="#/app/'+esc(a.id)+'"><b>'+esc(a.name)+'</b>'+(a.verified?' <span style="color:#4ade80;font-size:12px">✓</span>':'')+'</a><div style="font-size:12px;color:var(--dim2)">'+esc(CATNAME[a.category]||'')+' • v'+esc(a.version||'')+' • ⬇ '+Number(a.downloads||0)+'</div></div>';
+              }).join('')
+            : '<div class="hint">مفيش تطبيقات منشورة للمطوّر ده.</div>';
+          box.innerHTML = '<div style="margin-bottom:10px"><b style="font-size:16px">'+esc(name)+(verified?' <span style="color:#4ade80" title="مطوّر موثّق">✓</span>':'')+'</b>'+
+            '<div class="hint">'+pub.length+' تطبيق منشور • '+fn+' متابع</div>'+
+            (bio?'<p style="font-size:12.5px;color:var(--dim2);margin:6px 0">'+esc(bio)+'</p>':'')+
+            '<button class="btn ghost small" id="followBtn" data-on="'+(following?'1':'0')+'" style="margin-top:8px">'+(following?'✓ بتتابعه':'+ تابع المطوّر')+'</button></div>'+rows;
+          var fb2 = document.getElementById('followBtn');
+          if (fb2) fb2.onclick = function(){
+            if (!session()){ location.hash = '#/login'; return; }
+            var want = fb2.getAttribute('data-on') !== '1';
+            fb2.disabled = true;
+            setFollow(uid, want, function(ok, code){
+              fb2.disabled = false;
+              if (!ok){ toast(code===403 ? 'مش مسموح' : 'فشل'); return; }
+              toast(want ? 'بتتابع المطوّر' : 'ألغيت المتابعة');
+              renderDev(uid);
+            });
+          };
+        });
+      });
+    });
   });
 }
 
@@ -2705,6 +2752,12 @@ function renderAdmin(){
         }
         deleteApp(t.getAttribute('data-del'), function(ok){ toast(ok?'اتحذف':'فشل الحذف'); renderAdmin(); });
       }
+      if (t.getAttribute('data-dver')){
+        var dv = t.getAttribute('data-dver');
+        if (dv){
+          xhr('PATCH', FS+'/devs/'+encodeURIComponent(dv)+'?key='+FB.apiKey, {fields:fsFields({name:t.getAttribute('data-dvname')||'', verified:true, updatedAt:new Date().toISOString()})}, session().token, function(dst){ toast(dst===200?'اتوثّق المطوّر ✓':'فشل التوثيق'); if (dst===200) renderAdmin(); });
+        }
+      }
       if (t.getAttribute('data-edit')){ adminEdit(t.getAttribute('data-edit')); }
       if (t.getAttribute('data-rev')){ setStatus(t.getAttribute('data-rev'),'in_review','',function(ok){ toast(ok?'قيد المراجعة':'فشل'); if (ok) notifyForApp(t.getAttribute('data-rev'),'in_review',''); renderAdmin(); }); }
       if (t.getAttribute('data-repres')){ xhr('PATCH', FS+'/reports/'+t.getAttribute('data-repres')+'?updateMask.fieldPaths=status&key='+FB.apiKey, {fields:fsFields({status:'resolved'})}, session().token, function(st){ toast(st===200?'اتقفل':'فشل'); renderAdmin(); }); }
@@ -2819,7 +2872,7 @@ function renderAdmin(){
         '<div style="display:flex;gap:6px"><button class="mini '+(a.featured?'ok':'')+'" data-feat="'+esc(a.id)+'" data-on="'+(a.featured?'1':'0')+'">'+(a.featured?'★ مميز':'☆ تمييز')+'</button>'+
         '<button class="mini '+(a.editorPick?'ok':'')+'" data-pick="'+esc(a.id)+'" data-on="'+(a.editorPick?'1':'0')+'">'+(a.editorPick?'🏅 محرر':'🏅 ترشيح')+'</button>'+
         '<button class="mini '+(a.verified?'ok':'')+'" data-ver="'+esc(a.id)+'" data-on="'+(a.verified?'1':'0')+'">'+(a.verified?'✓ موثّق':'✓ توثيق')+'</button>'+
-        '<button class="mini" data-edit="'+esc(a.id)+'">✏️ تعديل</button>'+
+        '<button class="mini" data-dver="'+esc(a.developerId||'')+'" data-dvname="'+esc(a.developerName||'')+'">👤 توثيق المطوّر</button>'+'<button class="mini" data-edit="'+esc(a.id)+'">✏️ تعديل</button>'+
         '<button class="mini no" data-del="'+esc(a.id)+'">حذف</button></div></div>';
     }).join('');
     bind(box2);
