@@ -11,6 +11,13 @@
 <meta property="og:type" content="website">
 <link rel="icon" type="image/png" sizes="32x32" href="/sites/store/icon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/sites/store/icon-180.png">
+<link rel="apple-touch-icon" sizes="192x192" href="/sites/store/icon-192.png">
+<link rel="manifest" href="/sites/store/manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="تطبيقاتي">
+<meta name="application-name" content="تطبيقاتي">
 <style>
 @font-face{font-family:'Cairo';src:url('/sites/agri/fonts/cairo-arabic.woff2') format('woff2');font-weight:200 900;font-display:swap}
 :root{
@@ -80,6 +87,8 @@ header.top{position:sticky;top:0;z-index:40;background:rgba(10,15,29,.86);backdr
 .brandbar{margin:14px 0 4px;border-radius:16px;overflow:hidden;border:1px solid var(--line)}
 .brandbar img{display:block;width:100%;height:auto}
 .hero{padding:14px 0 4px;text-align:center}
+.ioshint{display:flex;gap:10px;align-items:center;margin:0 0 14px;padding:12px 14px;border-radius:16px;background:rgba(59,130,246,.12);border:1px solid rgba(120,150,255,.35);font-size:12.5px;line-height:1.7}
+.ioshint b{font-size:13px}
 .reqcta{margin:14px 0 16px;padding:18px 14px;border-radius:18px;background:linear-gradient(135deg,rgba(59,130,246,.24),rgba(168,85,247,.2));border:1px solid rgba(120,150,255,.38);text-align:center}
 .reqcta-h{font-size:17.5px;font-weight:900;margin-bottom:6px;line-height:1.4}
 .reqcta-p{font-size:12.5px;line-height:1.75;opacity:.85;margin-bottom:12px}
@@ -395,6 +404,32 @@ function applyDir(){
 applyDir();
 
 /* ---------- أدوات ---------- */
+function isIOS(){
+  var ua = navigator.userAgent || '';
+  if (/iPad|iPhone|iPod/.test(ua)) return true;
+  return navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1;
+}
+function isStandaloneApp(){
+  try {
+    if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true;
+    if (navigator.standalone === true) return true;
+  } catch(e){}
+  return false;
+}
+function iosHintDismissed(){ try { return localStorage.getItem('tbq.ioshint') === '1'; } catch(e){ return false; } }
+function dismissIosHint(){ try { localStorage.setItem('tbq.ioshint','1'); } catch(e){} var b=document.getElementById('iosHint'); if (b) b.style.display='none'; }
+function installLinkHTML(){
+  return isIOS()
+    ? '<a class="iconbtn" href="#/install">📲 ثبّت</a>'
+    : '<a class="iconbtn" href="/sites/store/tatbeqaty.apk" target="_blank" rel="noopener">⬇ التطبيق</a>';
+}
+function registerSW(){
+  if (!('serviceWorker' in navigator)) return;
+  if (location.protocol !== 'https:') return;
+  try {
+    navigator.serviceWorker.register('/sites/store/sw.js', {scope:'/sites/store/'}).catch(function(){});
+  } catch(e){}
+}
 function esc(s){ return (s||'').toString().replace(/[&<>"']/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
 function norm(s){ return (s||'').toString().replace(/[أإآا]/g,'ا').replace(/ة/g,'ه').replace(/[ىي]/g,'ي').replace(/[\u064B-\u0652]/g,'').toLowerCase().trim(); }
 function fmtSize(b){ b = Number(b||0); return b >= 1048576 ? (b/1048576).toFixed(2)+' ميجا' : Math.round(b/1024)+' كيلو'; }
@@ -744,11 +779,19 @@ function renderHome(){
       '<a class="btn ghost" href="#/jobs">🧑‍💻 اطلب مبرمجًا</a>'+
     '</div>'+
   '</div>'+
+  (isIOS() && !isStandaloneApp() && !iosHintDismissed()
+    ? '<div class="ioshint" id="iosHint">'+
+        '<div style="flex:1;min-width:0"><b>ثبّت المتجر على الآيفون</b><div class="hint" style="margin-top:3px">افتح الصفحة في <b>Safari</b> ← اضغط زر المشاركة ⬆️ ← «إضافة إلى الشاشة الرئيسية». هيفتح بعدها كتطبيق لوحده.</div></div>'+
+        '<button class="mini" onclick="dismissIosHint()">تمام</button>'+
+      '</div>'
+    : '')+
   '<div class="cta-big">'+
     '<a class="btn primary" href="#/publish">🚀 انشر تطبيقك</a>'+
     '<span class="cta-note">مجاني • مراجعة خلال ٣ أيام • تحميل مباشر APK</span>'+
   '</div>'+
-  '<a class="apkdl top" href="/sites/store/tatbeqaty.apk" target="_blank" rel="noopener">⬇ تنزيل تطبيق المتجر — APK</a>'+
+  (isIOS()
+    ? '<a class="apkdl top" href="#/install">📲 ثبّت المتجر على الآيفون</a>'
+    : '<a class="apkdl top" href="/sites/store/tatbeqaty.apk" target="_blank" rel="noopener">⬇ تنزيل تطبيق المتجر — APK</a>')+
   '<div class="searchbar"><input id="q" type="search" placeholder="ابحث عن تطبيق أو لعبة..." value="'+esc(state.q)+'"><span class="sicon">🔍</span></div>'+
   '<div class="chips" id="chips">'+CATS_ALL.map(function(c){ return '<button class="chip '+(state.cat===c.id?'on':'')+'" data-cat="'+c.id+'">'+c.icon+' '+c.label+'</button>'; }).join('')+'</div>'+
   '<div class="chips" id="sorts" style="padding-bottom:6px">'+
@@ -966,6 +1009,15 @@ function renderApp(id){
       '<button class="iconbtn" id="shrBtn" style="font-size:16px" title="شارك">🔗</button>'+
     '</div>'+
     (function(){ var p=app.platform||'android';
+      if (p!=='ios' && p!=='web' && isIOS()){
+        var wu = (app.webUrl && safeAppUrl(app.webUrl)) ? app.webUrl : '';
+        if (wu){
+          return '<a class="btn primary" id="dlBtn" href="'+esc(wu)+'" target="_blank" rel="noopener">📱 افتح على الآيفون — نسخة ويب</a>'+
+                 '<div class="hint" style="margin-top:8px">التطبيق ليه نسخة ويب بتشتغل على الآيفون من المتصفح. ملف APK تحت للأندرويد بس.</div>';
+        }
+        return '<div class="msg warn" style="display:block;margin-bottom:8px">النسخة دي أندرويد بس — مفيش نسخة ويب تشتغل على الآيفون.</div>'+
+               '<a class="btn ghost" id="dlBtn" href="'+esc(app.apkUrl||'#')+'" target="_blank" rel="noopener">⬇ تحميل APK للأندرويد</a>';
+      }
       if (p==='ios'){ var u=app.appStoreUrl||app.testflightUrl||''; return '<a class="btn primary" id="dlBtn" href="'+esc(u||'#')+'" target="_blank" rel="noopener">🍎 '+(app.appStoreUrl?'افتح في App Store':'افتح TestFlight')+'</a>'; }
       if (p==='web'){ return '<a class="btn primary" id="dlBtn" href="'+esc(app.webUrl||'#')+'" target="_blank" rel="noopener">🌐 افتح التطبيق على الويب</a>'; }
       return '<a class="btn primary" id="dlBtn" href="'+esc(app.apkUrl||'#')+'" target="_blank" rel="noopener">⬇ تحميل APK — '+fmtSize(app.sizeBytes)+'</a>';
@@ -2975,6 +3027,21 @@ function submitApp(){
 
 function renderInstall(){
   var v = document.getElementById('view');
+  if (isIOS()){
+    v.innerHTML = '<div class="panel"><h4>ثبّت المتجر على الآيفون</h4>'+
+      '<img src="/sites/store/icon-180.png" alt="تطبيقاتي" style="width:92px;height:92px;border-radius:24px;display:block;margin:2px auto 14px;box-shadow:0 10px 26px rgba(0,0,0,.4)">'+
+      '<p>المتجر بيفتح على الآيفون من المتصفح، وتقدر تثبّته على الشاشة الرئيسية فيخطف شريط العنوان ويفتح كتطبيق لوحده.</p>'+
+      '<ol class="steps">'+
+        '<li>افتح المتجر في <b>Safari</b> (مش من داخل تطبيق تاني).</li>'+
+        '<li>اضغط زر <b>المشاركة</b> ⬆️ تحت.</li>'+
+        '<li>اختار <b>إضافة إلى الشاشة الرئيسية</b>.</li>'+
+        '<li>اضغط <b>إضافة</b> — الأيقونة هتظهر مع تطبيقاتك.</li>'+
+      '</ol>'+
+      '<div class="msg ok" style="display:block;margin-top:10px">التطبيقات نفسها ملفات APK للأندرويد. أي تطبيق ليه نسخة ويب هتلاقي في صفحته زرار «افتح على الآيفون»، واللي مالوش نسخة ويب مكتوب عليه إنه أندرويد بس.</div>'+
+      '</div>'+
+      '<div class="panel"><h4>ملاحظة عن التنزيل</h4><p class="hint">لو نزّلت ملف APK على الآيفون مش هيتثبت — آيفون مش بيشغّل ملفات أندرويد. استخدم نسخة الويب من صفحة التطبيق.</p></div>';
+    return;
+  }
   v.innerHTML = '<div class="panel"><h4>ثبّت التطبيق على هاتفك</h4>'+
     '<img src="/sites/store/icon-180.png" alt="تطبيقاتي" style="width:92px;height:92px;border-radius:24px;display:block;margin:2px auto 14px;box-shadow:0 10px 26px rgba(59,130,246,.32)">'+
     '<p>تطبيق «تطبيقاتي» بيشتغل على أندرويد ٥ وأحدث. نزّل الملف وثبّته، وبعدها تقدر تنزّل أي تطبيق من المتجر من جوه التطبيق.</p>'+
@@ -3652,9 +3719,9 @@ function showMsg(id, text, cls){ var m = document.getElementById(id); if (!m) re
 /* ---------- الهيدر: حالة الدخول ---------- */
 function refreshAuthSlot(){
   var s = session(), box = document.getElementById('authSlot');
-  if (!s){ box.innerHTML = '<a class="iconbtn" href="/sites/store/tatbeqaty.apk" target="_blank" rel="noopener">⬇ التطبيق</a><a class="iconbtn" href="#/login">دخول</a>'; return; }
+  if (!s){ box.innerHTML = installLinkHTML()+'<a class="iconbtn" href="#/login">دخول</a>'; return; }
   var label = isAdminUser() ? 'لوحة المراجعة' : 'تطبيقي';
-  box.innerHTML = '<a class="iconbtn" href="/sites/store/tatbeqaty.apk" target="_blank" rel="noopener">⬇ التطبيق</a><a class="iconbtn" id="bellBtn" href="#/notifications">🔔</a><a class="iconbtn" href="#/mine">مكتبتي</a><a class="iconbtn" href="#/rewards">نقاطي</a><a class="iconbtn" href="#/earnings">أرباحي</a><a class="iconbtn" href="'+(isAdminUser()?'#/admin':'#/myapps')+'">'+label+'</a><button class="iconbtn" id="outBtn">خروج</button>';
+  box.innerHTML = installLinkHTML()+'<a class="iconbtn" id="bellBtn" href="#/notifications">🔔</a><a class="iconbtn" href="#/mine">مكتبتي</a><a class="iconbtn" href="#/rewards">نقاطي</a><a class="iconbtn" href="#/earnings">أرباحي</a><a class="iconbtn" href="'+(isAdminUser()?'#/admin':'#/myapps')+'">'+label+'</a><button class="iconbtn" id="outBtn">خروج</button>';
   document.getElementById('outBtn').onclick = function(){ clearSession(); refreshAuthSlot(); toast('تم الخروج'); location.hash = '#/'; };
   updateBell();
 }
@@ -4206,6 +4273,7 @@ window.addEventListener('hashchange', route);
 (function(){ var s = getSession(); if (s && s.refreshToken){ refreshSession(function(){}); } })();
 (function(){ try{ if (getSession()) registerInvite(); }catch(e){} })();
 refreshAuthSlot();
+registerSW();
 route();
 try{ if(/[?&]inst=1/.test(location.search)) logInstall('android'); window.addEventListener('appinstalled', function(){ try{ localStorage.removeItem('tbq.inst'); }catch(e){} logInstall('web'); }); }catch(e){}
 getCats(function(){});
