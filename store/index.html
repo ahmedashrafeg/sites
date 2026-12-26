@@ -970,6 +970,51 @@ function renderApp(id){
     }
   } catch(e){}
 
+  /* سجل الإصدارات + تشغيل تطبيقات الويب */
+  (function(){
+    var v = document.getElementById('view');
+    if (v){
+      var runBox = document.createElement('div');
+      runBox.id = 'runBox';
+      var relBox = document.createElement('div');
+      relBox.id = 'relBox';
+      v.appendChild(runBox);
+      v.appendChild(relBox);
+    }
+    if ((app.platform || 'android') === 'web' && app.webUrl && safeAppUrl(app.webUrl)){
+      var rb = document.getElementById('runBox');
+      if (rb){
+        rb.innerHTML = '<div class="panel"><h4>تشغيل داخل المتجر</h4>'+
+          '<p class="hint">التطبيق بيشتغل في إطار معزول جوه الصفحة. لو مش بيظهر، افتحه في تاب مستقل.</p>'+
+          '<button class="btn ghost small" id="runWeb">▶️ شغّل التطبيق هنا</button><div id="webFrame" style="margin-top:10px"></div></div>';
+        document.getElementById('runWeb').onclick = function(){
+          var holder = document.getElementById('webFrame');
+          if (holder.getAttribute('data-on') === '1'){ holder.innerHTML=''; holder.removeAttribute('data-on'); this.textContent='▶️ شغّل التطبيق هنا'; return; }
+          holder.innerHTML = '<iframe src="'+esc(app.webUrl)+'" sandbox="allow-scripts allow-forms allow-popups allow-same-origin" referrerpolicy="no-referrer" style="width:100%;height:520px;border:1px solid var(--line);border-radius:14px;background:#0b1220" loading="lazy"></iframe>';
+          holder.setAttribute('data-on','1');
+          this.textContent = '⏹ اقفل الإطار';
+        };
+      }
+    }
+    listReleases(app.id, function(rows){
+      var box = document.getElementById('relBox');
+      if (!box) return;
+      var head = '<div class="panel"><h4>سجل الإصدارات</h4>';
+      if (!rows.length){
+        box.innerHTML = head + '<p class="hint">الإصدار الحالي: <b>v'+esc(app.version||'—')+'</b> — لسه مفيش سجل إصدارات مسجّل للتطبيق ده.</p></div>';
+        return;
+      }
+      box.innerHTML = head + rows.map(function(r){
+        var cl = String(r.changelog||'').split('\n').filter(function(x){ return x.trim(); });
+        return '<div style="padding:9px 0;border-top:1px solid var(--line)">'+
+          '<b style="font-size:13px">v'+esc(r.version||'—')+'</b>'+
+          ' <span style="font-size:11.5px;color:var(--dim2)">'+esc(fmtDate(r.publishedAt))+'</span>'+
+          (cl.length ? '<ul style="margin:6px 0 0;padding-inline-start:18px;font-size:12.5px;color:var(--dim)">'+cl.map(function(x){ return '<li>'+esc(x.trim())+'</li>'; }).join('')+'</ul>' : '<div class="hint">بدون تفاصيل تغييرات</div>')+
+          '</div>';
+      }).join('') + '</div>';
+    });
+  })();
+
   var repBtn = document.getElementById('repBtn');
   if (repBtn) repBtn.onclick = function(){
     if (!session()){ toast('سجل دخول الأول'); location.hash = '#/login'; return; }
@@ -1327,6 +1372,7 @@ function drawPubStep(){
         '<div class="field"><label>رقم الإصدار *</label><input id="p_ver" type="text" value="'+esc(d.version||'1.0.0')+'" style="direction:ltr"></div>'+
         '<div class="field"><label>حجم التطبيق (ميجا)</label><input id="p_size" type="number" step="0.1" value="'+esc(d.size||'')+'" style="direction:ltr"></div>'+
       '</div>'+
+      '<div class="field"><label>ما الجديد في هذا الإصدار؟ (سطر لكل تغيير)</label><textarea id="p_changelog" placeholder="أول إصدار">'+esc(d.changelog||'')+'</textarea></div>'+
       '<div class="field"><label>رابط الأيقونة</label><input id="p_icon" type="url" value="'+esc(d.icon||'')+'" placeholder="https://.../icon.png" style="direction:ltr"></div>'+
       '<div class="field"><label>صور من داخل التطبيق</label><textarea id="p_shots" placeholder="لينك صورة في كل سطر" style="direction:ltr">'+esc(d.shots||'')+'</textarea></div>'+
       '<div class="field"><label>فيديو تعريفي (اختياري)</label><input id="p_video" type="url" value="'+esc(d.video||'')+'" placeholder="https://youtube.com/..." style="direction:ltr"></div>'+
@@ -1416,6 +1462,7 @@ function pubCollect(){
   if (PUB.step === 3){
     d.nameAr = pv('p_nameAr'); d.nameEn = pv('p_nameEn'); d.tagline = pv('p_tag'); d.description = pv('p_desc');
     d.features = pv('p_feat'); d.version = pv('p_ver') || '1.0.0'; d.size = pv('p_size'); d.icon = pv('p_icon');
+    var clEl = document.getElementById('p_changelog'); d.changelog = clEl ? clEl.value.trim().slice(0,800) : '';
     d.shots = pv('p_shots'); d.video = pv('p_video'); d.age = pv('p_age'); d.langs = pv('p_langs'); d.beta = pv('p_beta') === '1';
     d.devName = pv('p_dev'); d.website = pv('p_web'); d.privacyUrl = pv('p_priv'); d.contact = pv('p_contact'); d.perms = pv('p_perms');
     d.country = pv('p_country'); d.indie = pv('p_indie') !== '0';
@@ -2685,6 +2732,32 @@ function renderSignup(){
 
 
 
+/* ---------- سجل الإصدارات ---------- */
+var SHORTENERS = ['bit.ly','tinyurl.com','t.co','goo.gl','cutt.ly','is.gd','rb.gy','ow.ly','shorturl.at','rebrand.ly','buff.ly','tiny.cc','bit.do','short.link'];
+function safeAppUrl(u){
+  u = String(u||'').trim();
+  if (!/^https:\/\//i.test(u)) return false;
+  var host = '';
+  try{ host = new URL(u).hostname.toLowerCase(); }catch(e){ return false; }
+  if (!host || host.indexOf('.') < 0) return false;
+  for (var i=0;i<SHORTENERS.length;i++){ if (host === SHORTENERS[i] || host.slice(-(SHORTENERS[i].length+1)) === '.'+SHORTENERS[i]) return false; }
+  if (u.length > 500) return false;
+  return true;
+}
+function writeRelease(appId, rel){
+  var s = session(); if (!s || !appId) return;
+  var id = String(rel.version || 'v').replace(/[^A-Za-z0-9._-]/g,'_') + '_' + Date.now().toString(36);
+  var body = {fields:fsFields({version:String(rel.version||''), changelog:String(rel.changelog||''), url:String(rel.apkUrl||''), sizeBytes:Number(rel.sizeBytes||0), platform:String(rel.platform||'android'), publishedAt:new Date().toISOString(), publishedBy:s.uid})};
+  xhr('PATCH', FS+'/apps/'+encodeURIComponent(appId)+'/releases/'+encodeURIComponent(id)+'?key='+FB.apiKey, body, s.token, function(){});
+}
+function listReleases(appId, cb){
+  var q = {structuredQuery:{from:[{collectionId:'releases'}], orderBy:[{field:{fieldPath:'publishedAt'}, direction:'DESCENDING'}], limit:30}};
+  xhr('POST', FS+'/apps/'+encodeURIComponent(appId)+':runQuery?key='+FB.apiKey, q, null, function(st, d){
+    var out = [];
+    if (st === 200 && d){ for (var i=0;i<d.length;i++){ if (d[i].document) out.push(docToObj(d[i].document)); } }
+    cb(out);
+  });
+}
 function submitApp(){
   var s = session();
   var name = document.getElementById('f_name').value.trim();
@@ -2701,19 +2774,26 @@ function submitApp(){
   var permsEl = document.getElementById('f_perms');
   var perms = permsEl ? permsEl.value.trim() : '';
   if (!name || !desc || !ver){ showMsg('m','كمّل الحقول المطلوبة (*)','err'); return; }
-  if (!apkUrl || apkUrl.indexOf('http') !== 0){ showMsg('m','حط لينك APK صحيح يبدأ بـ http','err'); return; }
+  var plat = (PUB.data && PUB.data.platform) || 'android';
+  var changelog = (PUB.data && PUB.data.changelog) || '';
+  if (plat === 'android'){
+    if (!apkUrl || apkUrl.indexOf('http') !== 0){ showMsg('m','حط لينك APK صحيح يبدأ بـ http','err'); return; }
+  } else {
+    if (!safeAppUrl(apkUrl)){ showMsg('m','حط رابط https صحيح للتطبيق — الروابط المختصرة مرفوضة','err'); return; }
+  }
   var slug = name.replace(/[^\u0621-\u064Aa-zA-Z0-9]+/g,'-').toLowerCase().slice(0,40) + '-' + Date.now().toString(36);
   var doc = {
     name:name, tagline:tag, description:desc, category:cat, version:ver, packageName:pkg,
     sizeBytes:Math.round(sizeMb*1048576), apkUrl:apkUrl, iconUrl:iconUrl,
     screenshots:shots.join('\n'), permissions:perms,
     developerId:s.uid, developerName:(s.name||s.email||''), status:'submitted',
+    platform:plat, webUrl:(plat==='android'?'':apkUrl), changelog:changelog,
     featured:false, downloads:0, createdAt:new Date().toISOString(),
     submittedAt:new Date().toISOString(), updatedAt:new Date().toISOString()
   };
   showMsg('m','بنرسل الطلب…','ok');
   xhr('POST', FS+'/apps?documentId='+encodeURIComponent(slug)+'&key='+FB.apiKey, {fields:fsFields(doc)}, s.token, function(st, d){
-    if (st === 200){ showMsg('m','تم إرسال التطبيق للمراجعة ✅ — هيراجع خلال ٣ أيام كحد أقصى','ok'); toast('تم الإرسال للمراجعة'); }
+    if (st === 200){ showMsg('m','تم إرسال التطبيق للمراجعة ✅ — هيراجع خلال ٣ أيام كحد أقصى','ok'); toast('تم الإرسال للمراجعة'); writeRelease(slug, {version:ver, changelog:changelog, apkUrl:apkUrl, sizeBytes:Math.round(sizeMb*1048576), platform:plat}); }
     else { showMsg('m','الإرسال فشل ('+st+') '+(d&&d.error?d.error.status:''),'err'); }
   });
 }
@@ -2828,6 +2908,7 @@ function adminSave(){
       btn.disabled = false;
       if (st === 200){
         if (oldVer && data.version && oldVer !== data.version){
+          writeRelease(id, {version:data.version, changelog:data.changelog||'', apkUrl:data.apkUrl||'', sizeBytes:data.sizeBytes||0, platform:data.platform||'android'});
           notifyDownloaders(id, 'تحديث جديد: ' + data.name, 'الإصدار ' + data.version + ' بقى متاح — نزّله من المتجر.');
         }
         showMsg('em','اتحفظ التعديل ✅','ok'); renderAdmin(); }
