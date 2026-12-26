@@ -637,7 +637,12 @@ function countInstalls(cb){
 }
 function logDownload(appId){
   var s = session();
-  bumpDownloads(appId);
+  var did = deviceId();
+  var dlKey = String(appId) + '_' + (s ? ('u_' + s.uid) : ('d_' + did));
+  var dlBody = {fields:fsFields({appId:appId, did:did, userId:(s?s.uid:'anon'), createdAt:new Date().toISOString()})};
+  xhr('PATCH', FS+'/dl_events/'+encodeURIComponent(dlKey)+'?key='+FB.apiKey, dlBody, null, function(st){
+    if (st === 200){ bumpDownloads(appId); }
+  });
   var id = (s ? s.uid : 'anon') + '_' + appId + '_' + Date.now();
   var body = {fields:fsFields({appId:appId, userId:(s?s.uid:'anon'), createdAt:new Date().toISOString()})};
   if (s){ xhr('PATCH', FS+'/downloads/'+id+'?key='+FB.apiKey, body, s.token, function(){}); }
@@ -1644,6 +1649,314 @@ function renderStats(){
   });
 }
 
+/* ---------- أرباح المطورين (بيانات حقيقية بس) ---------- */
+var ECONOMY = {sharePct:60, threshold:10000};
+function egp(p){ var n=(Number(p)||0)/100; return n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function loadEconomy(cb){
+  xhr('GET', FS+'/meta/economy?key='+FB.apiKey, null, null, function(st,d){
+    if (st===200 && d && d.fields){ var o=fsParse(d.fields);
+      if (o.sharePct !== undefined) ECONOMY.sharePct = Number(o.sharePct);
+      if (o.threshold !== undefined) ECONOMY.threshold = Number(o.threshold);
+    }
+    if (cb) cb(ECONOMY);
+  });
+}
+function saveEconomy(share, threshold, cb){
+  var s=session(); if (!s || !isAdminUser()){ cb(false); return; }
+  var body={fields:fsFields({sharePct:Number(share), threshold:Number(threshold), updatedAt:new Date().toISOString()})};
+  xhr('PATCH', FS+'/meta/economy?key='+FB.apiKey, body, s.token, function(st){ if (st===200) logAudit('economy.update', 'meta/economy', 'share='+share+' threshold='+threshold); cb(st===200); });
+}
+function queryColl(coll, where, cb){
+  var s=session(); if (!s){ cb([]); return; }
+  var q={structuredQuery:{from:[{collectionId:coll}], limit:500}};
+  if (where) q.structuredQuery.where={fieldFilter:{field:{fieldPath:where[0]}, op:'EQUAL', value:{stringValue:where[1]}}};
+  xhr('POST', FS+':runQuery?key='+FB.apiKey, q, s.token, function(st,d){
+    if (st!==200 || !d){ cb([]); return; }
+    var out=[]; for (var i=0;i<d.length;i++){ if (d[i].document) out.push(docToObj(d[i].document)); }
+    out.sort(function(a,b){ return String(b.createdAt||'').localeCompare(String(a.createdAt||'')); });
+    cb(out);
+  });
+}
+function listRevenue(devId, cb){ queryColl('revenue', devId ? ['developerId', devId] : null, cb); }
+function listWithdrawals(devId, cb){ queryColl('withdrawals', devId ? ['developerId', devId] : null, cb); }
+function logAudit(action, target, details){
+  var s=session(); if (!s) return;
+  var id='au_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  var body={fields:fsFields({actorId:s.uid, action:action, target:target||'', details:details||'', createdAt:new Date().toISOString()})};
+  xhr('PATCH', FS+'/audit/'+id+'?key='+FB.apiKey, body, s.token, function(){});
+}
+function listAudit(cb){ queryColl('audit', null, cb); }
+function addRevenue(o, cb){
+  var s=session(); if (!s || !isAdminUser()){ cb(false); return; }
+  var id='rv_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  var body={fields:fsFields({appId:o.appId, developerId:o.developerId, amount:Number(o.amount), currency:'EGP',
+    source:o.source||'', period:o.period||'', note:o.note||'', createdAt:new Date().toISOString(), createdBy:s.uid})};
+  xhr('PATCH', FS+'/revenue/'+id+'?key='+FB.apiKey, body, s.token, function(st){ if (st===200) logAudit('revenue.add', o.appId, egp(o.amount)+' EGP'); cb(st===200); });
+}
+function deleteRevenue(id, cb){
+  var s=session(); if (!s || !isAdminUser()){ cb(false); return; }
+  xhr('DELETE', FS+'/revenue/'+encodeURIComponent(id)+'?key='+FB.apiKey, null, s.token, function(st){ if (st===200||st===204) logAudit('revenue.delete', id, ''); cb(st===200||st===204); });
+}
+function submitWithdrawal(o, cb){
+  var s=session(); if (!s){ cb('login'); return; }
+  var id='wd_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  var body={fields:fsFields({developerId:s.uid, amount:Number(o.amount), method:o.method, details:o.details||'',
+    status:'pending', createdAt:new Date().toISOString(), reason:'', reviewedAt:'', reviewedBy:'', paidAt:''})};
+  xhr('PATCH', FS+'/withdrawals/'+id+'?key='+FB.apiKey, body, s.token, function(st){ if (st===200) logAudit('withdrawal.submit', id, egp(o.amount)+' EGP'); cb(st===200 ? null : 'fail'); });
+}
+function reviewWithdrawal(id, status, reason, cb){
+  var s=session(); if (!s || !isAdminUser()){ cb(false); return; }
+  var fields={status:status, reason:reason||'', reviewedAt:new Date().toISOString(), reviewedBy:s.uid};
+  if (status==='paid') fields.paidAt=new Date().toISOString();
+  xhr('PATCH', FS+'/withdrawals/'+encodeURIComponent(id)+'?key='+FB.apiKey+'&updateMask.fieldPaths=status&updateMask.fieldPaths=reason&updateMask.fieldPaths=reviewedAt&updateMask.fieldPaths=reviewedBy&updateMask.fieldPaths=paidAt',
+      {fields:fsFields(fields)}, s.token, function(st){ if (st===200) logAudit('withdrawal.'+status, id, reason||''); cb(st===200); });
+}
+function computeEarnings(apps, revenue, withdrawals){
+  var byApp={}; for (var i=0;i<revenue.length;i++){ var r=revenue[i]; byApp[r.appId]=(byApp[r.appId]||0)+Number(r.amount||0); }
+  var rows=[], earned=0;
+  for (var j=0;j<apps.length;j++){
+    var a=apps[j], rev=byApp[a.id]||0, dl=Number(a.downloads||0);
+    var eligible = dl >= ECONOMY.threshold;
+    var share = eligible ? Math.floor(rev * ECONOMY.sharePct / 100) : 0;
+    earned += share;
+    rows.push({app:a, revenue:rev, downloads:dl, eligible:eligible, share:share, needed: Math.max(0, ECONOMY.threshold - dl)});
+  }
+  var pending=0, used=0;
+  for (var k=0;k<withdrawals.length;k++){
+    var w=withdrawals[k], amt=Number(w.amount||0);
+    if (w.status==='pending') pending+=amt;
+    if (w.status==='pending'||w.status==='approved'||w.status==='paid') used+=amt;
+  }
+  return {rows:rows, earned:earned, pending:pending, used:used, available:Math.max(0, earned-used)};
+}
+function wdStatusLabel(st){
+  if (st==='pending') return 'قيد المراجعة';
+  if (st==='approved') return 'مقبول — مستني التحويل';
+  if (st==='rejected') return 'مرفوض';
+  if (st==='paid') return 'اتحوّل';
+  return st||'';
+}
+function wdStatusColor(st){
+  if (st==='approved' || st==='paid') return '#4ade80';
+  if (st==='rejected') return '#f87171';
+  return '#fbbf24';
+}
+
+/* ---------- صفحة أرباح المطور ---------- */
+function renderEarnings(){
+  var v=document.getElementById('view'), s=session();
+  if (!s){ v.innerHTML='<div class="panel"><h4>أرباح المطورين</h4><p>سجل دخول عشان تشوف أرباحك.</p><a class="btn primary" href="#/login">دخول</a></div>'; return; }
+  v.innerHTML='<div class="panel"><h4>أرباح المطورين</h4><div class="hint" id="econHint">…</div>'+
+    '<div class="statgrid" style="margin-top:10px">'+
+      '<div><b id="eAvail">…</b><span>رصيد متاح للسحب</span></div>'+
+      '<div><b id="ePend">…</b><span>قيد المراجعة</span></div>'+
+      '<div><b id="eEarned">…</b><span>إجمالي أرباحك</span></div>'+
+    '</div></div>'+
+    '<div class="panel"><h4>تطبيقاتك وأهليتها للربح</h4><div id="eApps"><div class="hint">بنحمّل…</div></div></div>'+
+    '<div class="panel"><h4>طلب سحب</h4><div class="msg" id="eMsg"></div>'+
+      '<div class="field"><label>المبلغ (جنيه)</label><input id="wAmt" type="text" inputmode="decimal" placeholder="0.00" style="direction:ltr"></div>'+
+      '<div class="field"><label>وسيلة الدفع</label><select id="wMethod"><option value="vodafone">فودافون كاش</option><option value="bank">تحويل بنكي</option></select></div>'+
+      '<div class="field"><label>رقم المحفظة أو الحساب</label><input id="wDetails" type="text" placeholder="01xxxxxxxxx أو IBAN" style="direction:ltr"></div>'+
+      '<button class="btn primary" id="wBtn">إرسال طلب السحب</button>'+
+      '<p class="hint" style="margin-top:8px">الطلب بيتسجل وبيراجعه فريق المتجر. مفيش تحويل تلقائي، ومفيش دفع فعلي لحد ما يتم تفعيل نظام دفع معتمد — بيانات الوسيلة بتتحفظ للمراجعة بس.</p></div>'+
+    '<div class="panel"><h4>سجل طلبات السحب</h4><div id="eHist"><div class="hint">بنحمّل…</div></div></div>';
+
+  loadEconomy(function(ec){
+    var hint=document.getElementById('econHint');
+    if (hint) hint.innerHTML='الأهلية: '+ec.threshold.toLocaleString('en-US')+' تحميل حقيقي لكل تطبيق • نصيب المطور: '+ec.sharePct+'% من الإيرادات المسجلة فعليًا.';
+  });
+  listMyApps(function(apps){
+    var pub=apps.filter(function(a){ return a.status==='published'; });
+    listRevenue(s.uid, function(rev){
+      listWithdrawals(s.uid, function(wds){
+        var res=computeEarnings(pub, rev, wds);
+        var set=function(id,txt){ var el=document.getElementById(id); if(el) el.textContent=txt; };
+        set('eAvail', egp(res.available)+' ج.م');
+        set('ePend', egp(res.pending)+' ج.م');
+        set('eEarned', egp(res.earned)+' ج.م');
+        var box=document.getElementById('eApps');
+        if (!pub.length){ box.innerHTML='<div class="empty"><div class="big">📦</b></div><b>مفيش تطبيقات منشورة لسه</b></div>'; }
+        else {
+          box.innerHTML=res.rows.map(function(r){
+            var tag = r.eligible ? '<span style="color:#4ade80">مؤهل</span>' : '<span style="color:#fbbf24">ناقص '+r.needed.toLocaleString('en-US')+' تحميل</span>';
+            return '<div class="devrow" style="align-items:flex-start"><div style="flex:1;min-width:0">'+
+              '<b>'+esc(r.app.name||'')+'</b><div style="font-size:12px;color:var(--dim2)">'+r.downloads.toLocaleString('en-US')+' تحميل • '+tag+'</div>'+
+              '<div style="font-size:12px;color:var(--dim2)">إيراد مسجل: '+egp(r.revenue)+' ج.م • نصيبك: '+egp(r.share)+' ج.م</div></div></div>';
+          }).join('');
+        }
+        var hist=document.getElementById('eHist');
+        if (!wds.length){ hist.innerHTML='<div class="hint">مفيش طلبات سحب لسه.</div>'; }
+        else {
+          hist.innerHTML=wds.map(function(w){
+            return '<div class="devrow" style="align-items:flex-start"><div style="flex:1;min-width:0">'+
+              '<b>'+egp(w.amount)+' ج.م</b> <span style="color:'+wdStatusColor(w.status)+';font-size:12px">'+wdStatusLabel(w.status)+'</span>'+
+              '<div style="font-size:12px;color:var(--dim2)">'+esc(w.method==='bank'?'تحويل بنكي':'فودافون كاش')+' • '+esc(String(w.createdAt||'').slice(0,10))+'</div>'+
+              (w.reason?'<div style="font-size:12px;color:#f87171">سبب الرفض: '+esc(w.reason)+'</div>':'')+
+              '</div></div>';
+          }).join('');
+        }
+        var btn=document.getElementById('wBtn');
+        btn.onclick=function(){
+          var amtEl=document.getElementById('wAmt'), mEl=document.getElementById('wMethod'), dEl=document.getElementById('wDetails');
+          var egpVal=parseFloat(String(amtEl.value||'').replace(',','.'));
+          var msg=document.getElementById('eMsg');
+          if (!(egpVal>0)){ msg.className='msg err'; msg.style.display='block'; msg.textContent='اكتب مبلغ صحيح.'; return; }
+          var piastres=Math.round(egpVal*100);
+          if (piastres > res.available){ msg.className='msg err'; msg.style.display='block'; msg.textContent='المبلغ أكبر من رصيدك المتاح ('+egp(res.available)+' ج.م).'; return; }
+          if (!String(dEl.value||'').trim()){ msg.className='msg err'; msg.style.display='block'; msg.textContent='اكتب رقم المحفظة أو الحساب.'; return; }
+          btn.disabled=true;
+          submitWithdrawal({amount:piastres, method:mEl.value, details:String(dEl.value).trim()}, function(err){
+            btn.disabled=false;
+            if (err){ msg.className='msg err'; msg.style.display='block'; msg.textContent='الطلب مابعتش، جرب تاني.'; return; }
+            msg.className='msg ok'; msg.style.display='block'; msg.textContent='الطلب اتسجل وبيراجعه فريق المتجر.';
+            renderEarnings();
+          });
+        };
+      });
+    });
+  });
+}
+
+/* ---------- أرباح المطورين — لوحة الإدارة ---------- */
+function mountEarningsAdmin(){
+  var v=document.getElementById('view'); if (!v) return;
+  var wrap=document.createElement('div'); wrap.id='earnAdmin';
+  wrap.innerHTML='<div class="panel"><h4>أرباح المطورين — إيرادات مسجلة</h4>'+
+      '<div class="msg" id="rvMsg"></div>'+
+      '<div class="hint" id="econLine">…</div>'+
+      '<div class="field"><label>التطبيق</label><select id="rvApp"></select></div>'+
+      '<div class="field"><label>المبلغ (جنيه) — إيراد فعلي مستلم</label><input id="rvAmt" type="text" inputmode="decimal" style="direction:ltr" placeholder="0.00"></div>'+
+      '<div class="field"><label>المصدر</label><input id="rvSrc" type="text" placeholder="إعلانات / رعاية / بيع"></div>'+
+      '<div class="field"><label>الفترة</label><input id="rvPer" type="text" placeholder="ديسمبر 2026" style="direction:ltr"></div>'+
+      '<div class="field"><label>ملاحظة</label><input id="rvNote" type="text"></div>'+
+      '<button class="btn primary" id="rvBtn">تسجيل الإيراد</button>'+
+      '<div id="rvList" style="margin-top:12px"></div></div>'+
+    '<div class="panel"><h4>طلبات السحب</h4><div id="wdList"><div class="hint">بنحمّل…</div></div></div>'+
+    '<div class="panel"><h4>كشف التلاعب في التحميلات</h4><div id="fraudBox"><div class="hint">بنحمّل…</div></div></div>'+
+    '<div class="panel"><h4>سجل العمليات (Audit log)</h4><div id="auditBox"><div class="hint">بنحمّل…</div></div></div>'+
+    '<div class="panel"><h4>إعدادات الأرباح</h4>'+
+      '<div class="field"><label>نصيب المطور %</label><input id="ecShare" type="text" inputmode="numeric" style="direction:ltr"></div>'+
+      '<div class="field"><label>عتبة الأهلية (تحميل)</label><input id="ecTh" type="text" inputmode="numeric" style="direction:ltr"></div>'+
+      '<button class="btn ghost" id="ecBtn">حفظ الإعدادات</button><div class="msg" id="ecMsg"></div></div>';
+  v.appendChild(wrap);
+
+  var setTxt=function(id,t){ var el=document.getElementById(id); if(el) el.textContent=t; };
+  loadEconomy(function(ec){
+    setTxt('econLine','العتبة الحالية: '+ec.threshold.toLocaleString('en-US')+' تحميل • نصيب المطور: '+ec.sharePct+'%');
+    var a=document.getElementById('ecShare'), b=document.getElementById('ecTh');
+    if (a) a.value=ec.sharePct; if (b) b.value=ec.threshold;
+  });
+  var ecBtn=document.getElementById('ecBtn');
+  if (ecBtn) ecBtn.onclick=function(){
+    saveEconomy(document.getElementById('ecShare').value, document.getElementById('ecTh').value, function(ok){
+      var m=document.getElementById('ecMsg'); m.className='msg '+(ok?'ok':'err'); m.style.display='block';
+      m.textContent=ok?'اتحفظ':'الحفظ فشل';
+      if (ok) loadEconomy(function(ec){ setTxt('econLine','العتبة الحالية: '+ec.threshold.toLocaleString('en-US')+' تحميل • نصيب المطور: '+ec.sharePct+'%'); });
+    });
+  };
+
+  listPublished(function(pub){
+    var sel=document.getElementById('rvApp');
+    if (sel) sel.innerHTML = pub.length ? pub.map(function(a){ return '<option value="'+esc(a.id)+'" data-dev="'+esc(a.developerId||'')+'">'+esc(a.name||'')+'</option>'; }).join('') : '<option value="">مفيش تطبيقات منشورة</option>';
+    var rvBtn=document.getElementById('rvBtn');
+    if (rvBtn) rvBtn.onclick=function(){
+      var selEl=document.getElementById('rvApp'), amtEl=document.getElementById('rvAmt');
+      var appId=selEl.value; if (!appId){ return; }
+      var devId='';
+      try{ devId=selEl.options[selEl.selectedIndex].getAttribute('data-dev')||''; }catch(e){}
+      var g=parseFloat(String(amtEl.value||'').replace(',','.'));
+      var msg=document.getElementById('rvMsg');
+      if (!(g>0)){ msg.className='msg err'; msg.style.display='block'; msg.textContent='اكتب مبلغ صحيح.'; return; }
+      rvBtn.disabled=true;
+      addRevenue({appId:appId, developerId:devId, amount:Math.round(g*100),
+        source:document.getElementById('rvSrc').value, period:document.getElementById('rvPer').value, note:document.getElementById('rvNote').value}, function(ok){
+        rvBtn.disabled=false;
+        msg.className='msg '+(ok?'ok':'err'); msg.style.display='block';
+        msg.textContent=ok?'الإيراد اتسجل':'التسجيل فشل';
+        if (ok){ amtEl.value=''; document.getElementById('rvNote').value=''; refreshRevenue(); }
+      });
+    };
+  });
+
+  function refreshRevenue(){
+    listRevenue(null, function(rev){
+      var box=document.getElementById('rvList');
+      if (!rev.length){ box.innerHTML='<div class="hint">مفيش إيرادات مسجلة.</div>'; return; }
+      box.innerHTML=rev.slice(0,30).map(function(r){
+        return '<div class="devrow"><div style="flex:1;min-width:0"><b>'+egp(r.amount)+' ج.م</b> <span style="font-size:12px;color:var(--dim2)">'+esc(r.appId||'')+' • '+esc(r.source||'')+' • '+esc(r.period||'')+'</span>'+
+          '<div style="font-size:11.5px;color:var(--dim2)">'+esc(String(r.createdAt||'').slice(0,10))+(r.note?' — '+esc(r.note):'')+'</div></div>'+
+          '<button class="mini no" data-rv="'+esc(r.id)+'">حذف</button></div>';
+      }).join('');
+      box.onclick=function(e){ var b=e.target.closest?e.target.closest('[data-rv]'):null; if(!b) return;
+        if (!confirm('تحذف الإيراد ده؟')) return;
+        deleteRevenue(b.getAttribute('data-rv'), function(ok){ if (ok) refreshRevenue(); });
+      };
+    });
+  }
+  refreshRevenue();
+
+  function refreshWithdrawals(){
+    listWithdrawals(null, function(wds){
+      var box=document.getElementById('wdList');
+      if (!wds.length){ box.innerHTML='<div class="hint">مفيش طلبات سحب.</div>'; return; }
+      box.innerHTML=wds.map(function(w){
+        var actions='';
+        if (w.status==='pending'){
+          actions='<div style="display:flex;gap:6px;margin-top:6px"><input class="wdReason" data-id="'+esc(w.id)+'" placeholder="سبب (مطلوب للرفض)" style="flex:1;font-size:12px">'+
+            '<button class="mini" data-ok="'+esc(w.id)+'">قبول</button><button class="mini no" data-no="'+esc(w.id)+'">رفض</button></div>';
+        } else if (w.status==='approved'){
+          actions='<div style="margin-top:6px"><button class="mini" data-paid="'+esc(w.id)+'">تم التحويل</button></div>';
+        }
+        return '<div class="devrow" style="align-items:flex-start;flex-direction:column"><div style="width:100%"><b>'+egp(w.amount)+' ج.م</b> <span style="color:'+wdStatusColor(w.status)+';font-size:12px">'+wdStatusLabel(w.status)+'</span>'+
+          '<div style="font-size:12px;color:var(--dim2)">'+esc(w.method==='bank'?'تحويل بنكي':'فودافون كاش')+' • '+esc(String(w.details||''))+' • '+esc(String(w.createdAt||'').slice(0,10))+'</div>'+
+          (w.reason?'<div style="font-size:12px;color:#f87171">'+esc(w.reason)+'</div>':'')+actions+'</div></div>';
+      }).join('');
+      box.onclick=function(e){
+        var t=e.target;
+        var reasonFor=function(id){ var el=box.querySelector('[data-id="'+id+'"]'); return el?String(el.value||'').trim():''; };
+        if (t.getAttribute && t.getAttribute('data-ok')){
+          var id=t.getAttribute('data-ok');
+          reviewWithdrawal(id,'approved',reasonFor(id),function(){ refreshWithdrawals(); });
+        } else if (t.getAttribute && t.getAttribute('data-no')){
+          var id2=t.getAttribute('data-no'); var r=reasonFor(id2);
+          if (!r){ alert('لازم تكتب سبب الرفض'); return; }
+          reviewWithdrawal(id2,'rejected',r,function(){ refreshWithdrawals(); });
+        } else if (t.getAttribute && t.getAttribute('data-paid')){
+          reviewWithdrawal(t.getAttribute('data-paid'),'paid','',function(){ refreshWithdrawals(); });
+        }
+      };
+    });
+  }
+  refreshWithdrawals();
+
+  (function refreshAudit(){
+    listAudit(function(rows){
+      var box=document.getElementById('auditBox'); if (!box) return;
+      if (!rows.length){ box.innerHTML='<div class="hint">مفيش عمليات مسجلة لسه.</div>'; return; }
+      box.innerHTML=rows.slice(0,40).map(function(a){
+        return '<div class="devrow"><div style="flex:1;min-width:0"><b style="font-size:12.5px">'+esc(a.action||'')+'</b>'+
+          '<div style="font-size:11.5px;color:var(--dim2)">'+esc(String(a.createdAt||'').slice(0,16).replace('T',' '))+' • '+esc(String(a.target||'').slice(0,28))+(a.details?' • '+esc(String(a.details).slice(0,40)):'')+'</div></div></div>';
+      }).join('');
+    });
+  })();
+
+  // كشف التلاعب: أجهزة بعدد تحميلات غير طبيعي
+  (function(){
+    var s=session();
+    xhr('POST', FS+':runQuery?key='+FB.apiKey, {structuredQuery:{from:[{collectionId:'dl_events'}], limit:1000}}, s.token, function(st,d){
+      var box=document.getElementById('fraudBox'); if (!box) return;
+      if (st!==200 || !d){ box.innerHTML='<div class="hint">مش قادر أقرأ بيانات التحميلات.</div>'; return; }
+      var ev=[]; for (var i=0;i<d.length;i++){ if (d[i].document) ev.push(docToObj(d[i].document)); }
+      var byDid={}; ev.forEach(function(x){ var k=x.did||'?'; byDid[k]=(byDid[k]||0)+1; });
+      var sus=Object.keys(byDid).filter(function(k){ return byDid[k]>=20; }).sort(function(a,b){ return byDid[b]-byDid[a]; });
+      var head='<div class="hint">إجمالي أحداث التحميل الموثّقة: '+ev.length+' • أجهزة مشبوهة (٢٠+ تحميل): '+sus.length+'</div>';
+      box.innerHTML = head + (sus.length ? sus.slice(0,10).map(function(k){
+        return '<div class="devrow"><div style="flex:1">'+esc(k.slice(0,14))+'…</div><b style="color:#f87171">'+byDid[k]+'</b></div>';
+      }).join('') : '<div class="hint">مفيش أجهزة مشبوهة دلوقتي.</div>');
+    });
+  })();
+}
+
 /* ---------- لوحة المطور ---------- */
 function renderMyApps(){
   var v = document.getElementById('view'); var s = session();
@@ -2405,6 +2718,7 @@ function renderAdmin(){
   loadReports(bind);
   loadUsers(bind);
   loadCatsAdmin(bind);
+  try { mountEarningsAdmin(); } catch(e){}
 }
 
 function countQuery(coll, cb){
@@ -2519,7 +2833,7 @@ function refreshAuthSlot(){
   var s = session(), box = document.getElementById('authSlot');
   if (!s){ box.innerHTML = '<a class="iconbtn" href="/sites/store/tatbeqaty.apk" target="_blank" rel="noopener">⬇ التطبيق</a><a class="iconbtn" href="#/login">دخول</a>'; return; }
   var label = isAdminUser() ? 'لوحة المراجعة' : 'تطبيقي';
-  box.innerHTML = '<a class="iconbtn" href="/sites/store/tatbeqaty.apk" target="_blank" rel="noopener">⬇ التطبيق</a><a class="iconbtn" id="bellBtn" href="#/notifications">🔔</a><a class="iconbtn" href="#/mine">مكتبتي</a><a class="iconbtn" href="'+(isAdminUser()?'#/admin':'#/myapps')+'">'+label+'</a><button class="iconbtn" id="outBtn">خروج</button>';
+  box.innerHTML = '<a class="iconbtn" href="/sites/store/tatbeqaty.apk" target="_blank" rel="noopener">⬇ التطبيق</a><a class="iconbtn" id="bellBtn" href="#/notifications">🔔</a><a class="iconbtn" href="#/mine">مكتبتي</a><a class="iconbtn" href="#/earnings">أرباحي</a><a class="iconbtn" href="'+(isAdminUser()?'#/admin':'#/myapps')+'">'+label+'</a><button class="iconbtn" id="outBtn">خروج</button>';
   document.getElementById('outBtn').onclick = function(){ clearSession(); refreshAuthSlot(); toast('تم الخروج'); location.hash = '#/'; };
   updateBell();
 }
@@ -2541,6 +2855,7 @@ function route(){
   else if (/^#\/community/.test(h)) renderCommunity();
   else if (/^#\/rewards/.test(h)) renderRewards();
   else if (/^#\/stats/.test(h)) renderStats();
+  else if (/^#\/earnings/.test(h)) renderEarnings();
   else if (/^#\/edit\//.test(h)) renderEdit(decodeURIComponent(h.replace(/^#\/edit\//,'')));
   else if (/^#\/dev\//.test(h)) renderDev(decodeURIComponent(h.replace(/^#\/dev\//,'')));
   else if (/^#\/profile/.test(h)) renderProfile();
