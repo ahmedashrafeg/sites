@@ -641,7 +641,7 @@ function logDownload(appId){
   var dlKey = String(appId) + '_' + (s ? ('u_' + s.uid) : ('d_' + did));
   var dlBody = {fields:fsFields({appId:appId, did:did, userId:(s?s.uid:'anon'), createdAt:new Date().toISOString()})};
   xhr('PATCH', FS+'/dl_events/'+encodeURIComponent(dlKey)+'?key='+FB.apiKey, dlBody, null, function(st){
-    if (st === 200){ bumpDownloads(appId); }
+    if (st === 200){ bumpDownloads(appId); awardPoints('download', appId); }
   });
   var id = (s ? s.uid : 'anon') + '_' + appId + '_' + Date.now();
   var body = {fields:fsFields({appId:appId, userId:(s?s.uid:'anon'), createdAt:new Date().toISOString()})};
@@ -673,7 +673,7 @@ function submitReview(appId, rating, comment, cb){
   var s = session(); if (!s){ cb('سجل دخول الأول'); return; }
   var id = s.uid + '_' + appId;
   var body = {fields:fsFields({appId:appId, userId:s.uid, userName:(s.name||s.email||'مستخدم'), rating:Number(rating), comment:comment||'', createdAt:new Date().toISOString()})};
-  xhr('PATCH', FS+'/apps/'+appId+'/reviews/'+id+'?key='+FB.apiKey, body, s.token, function(st){ cb(st===200 ? null : 'التقييم فشل ('+st+')'); });
+  xhr('PATCH', FS+'/apps/'+appId+'/reviews/'+id+'?key='+FB.apiKey, body, s.token, function(st){ if (st===200){ awardPoints('review', appId); cb(null); } else { cb('التقييم فشل ('+st+')'); } });
 }
 function stars(n){ var out=''; for (var i=1;i<=5;i++){ out += (i<=n ? '★' : '☆'); } return out; }
 
@@ -1564,47 +1564,101 @@ function renderCommunity(){
 }
 
 /* ---------- النقاط والشارات ---------- */
-function myPoints(){
-  var dl = 0;
-  try{ dl = Object.keys(JSON.parse(localStorage.getItem('tbq.dl')||'{}')).length; } catch(e){}
-  var s = session();
-  var ref = 0;
-  try{ ref = Number(localStorage.getItem('tbq.invites.'+((s&&s.uid)||'anon'))||0); } catch(e){}
-  var pts = dl*5 + ref*20;
-  return {points:pts, downloads:dl, invites:ref};
+function pointsTodayKey(){ return new Date().toISOString().slice(0,10); }
+var POINTS = {review:5, download:2, suggestion:10, report:10, follow:1};
+var POINTS_MAX = 20;           // أقصى نقاط لأي حركة واحدة (بتتحقق كمان في قواعد الأمان)
+var POINTS_DAILY_CAP = 60;     // سقف يومي لكل مستخدم
+function awardPoints(action, targetId, cb){
+  var s = session(); if (!s){ if (cb) cb(false, 'login'); return; }
+  var p = Number(POINTS[action] || 0);
+  if (!(p > 0)){ if (cb) cb(false, 'action'); return; }
+  var id = s.uid + '_' + action + '_' + String(targetId || 'none');
+  var body = {fields:fsFields({userId:s.uid, action:action, targetId:String(targetId||''), points:p, day:pointsTodayKey(), createdAt:new Date().toISOString()})};
+  xhr('PATCH', FS+'/points_ledger/'+encodeURIComponent(id)+'?key='+FB.apiKey, body, s.token, function(st){
+    if (st === 200){ syncRank(); if (cb) cb(true); }
+    else { if (cb) cb(false, st===403 ? 'dup' : 'fail'); }
+  });
+}
+function listMyPoints(cb){
+  var s = session(); if (!s){ cb([]); return; }
+  var q = {structuredQuery:{from:[{collectionId:'points_ledger'}], where:{fieldFilter:{field:{fieldPath:'userId'}, op:'EQUAL', value:{stringValue:s.uid}}}, limit:300}};
+  xhr('POST', FS+':runQuery?key='+FB.apiKey, q, s.token, function(st, d){
+    if (st !== 200 || !d){ cb([]); return; }
+    var out=[]; for (var i=0;i<d.length;i++){ if (d[i].document) out.push(docToObj(d[i].document)); }
+    cb(out);
+  });
+}
+function pointsSummary(rows){
+  var total=0, byAction={}, byDay={};
+  rows.forEach(function(r){
+    var p=Number(r.points||0); if (!(p>0)) return;
+    total += p; byAction[r.action] = (byAction[r.action]||0) + p;
+    var d=String(r.day||''); byDay[d] = (byDay[d]||0) + p;
+  });
+  return {total:total, byAction:byAction, byDay:byDay, today:(byDay[pointsTodayKey()]||0), count:rows.length};
+}
+function syncRank(){
+  var s = session(); if (!s) return;
+  listMyPoints(function(rows){
+    var sum = pointsSummary(rows);
+    var body = {fields:fsFields({userId:s.uid, name:(s.name||s.email||'مستخدم'), points:sum.total, updatedAt:new Date().toISOString()})};
+    xhr('PATCH', FS+'/ranks/'+s.uid+'?key='+FB.apiKey, body, s.token, function(){});
+  });
+}
+function listRanks(cb){
+  var q = {structuredQuery:{from:[{collectionId:'ranks'}], orderBy:[{field:{fieldPath:'points'}, direction:'DESCENDING'}], limit:20}};
+  xhr('POST', FS+':runQuery?key='+FB.apiKey, q, null, function(st, d){
+    if (st !== 200 || !d){ cb([]); return; }
+    var out=[]; for (var i=0;i<d.length;i++){ if (d[i].document) out.push(docToObj(d[i].document)); }
+    cb(out);
+  });
+}
+function badgesFor(sum){
+  return [
+    {id:'first_review', icon:'✍️', label:'أول تقييم', need:1, have:(sum.byAction.review?1:0), hint:'قيّم تطبيق'},
+    {id:'first_dl', icon:'🎯', label:'أول تحميل', need:1, have:(sum.byAction.download?1:0), hint:'نزّل تطبيق'},
+    {id:'explorer', icon:'🧭', label:'مستكشف', need:50, have:sum.total, hint:'٥٠ نقطة'},
+    {id:'contributor', icon:'🤝', label:'مساهم', need:200, have:sum.total, hint:'٢٠٠ نقطة'},
+    {id:'expert', icon:'🏅', label:'خبير', need:500, have:sum.total, hint:'٥٠٠ نقطة'},
+    {id:'legend', icon:'👑', label:'أسطورة', need:1000, have:sum.total, hint:'١٠٠٠ نقطة'}
+  ];
 }
 function renderRewards(){
-  var v = document.getElementById('view'); var s = session();
-  var st = myPoints();
-  var badges = [
-    {id:'first', label:'أول تحميل', icon:'🎯', need:1, have:st.downloads, hint:'نزّل أول تطبيق'},
-    {id:'five', label:'مستكشف', icon:'🧭', need:5, have:st.downloads, hint:'نزّل ٥ تطبيقات'},
-    {id:'ten', label:'جامع التطبيقات', icon:'📦', need:10, have:st.downloads, hint:'نزّل ١٠ تطبيقات'},
-    {id:'invite1', label:'داعي الأصدقاء', icon:'🤝', need:1, have:st.invites, hint:'ادعي صاحبك للمتجر'},
-    {id:'invite3', label:'سفير المتجر', icon:'👑', need:3, have:st.invites, hint:'ادعي ٣ من أصحابك'}
-  ];
-  var link = s ? (storeUrl() + '?ref=' + encodeURIComponent(s.uid)) : storeUrl();
-  v.innerHTML = '<div class="panel"><h4>نقاطي وشاراتي</h4>'+
-      '<div style="font-size:26px;font-weight:900;margin:6px 0">'+st.points+' نقطة</div>'+
-      '<div class="hint">٥ نقاط عن كل تطبيق تنزّله، و٢٠ نقطة عن كل صاحب تدعوه.</div>'+
-      '<div class="badges">'+badges.map(function(b){
-        var on = b.have >= b.need;
-        return '<div class="badge'+(on?' on':'')+'"><span>'+b.icon+'</span><b>'+esc(b.label)+'</b><small>'+esc(b.hint)+'</small></div>';
-      }).join('')+'</div></div>'+
+  var v = document.getElementById('view'), s = session();
+  if (!s){
+    v.innerHTML = '<div class="panel"><h4>نقاطي وشاراتي</h4><p>سجل دخول عشان نجمع نقاطك ونعرض شاراتك.</p><a class="btn primary" href="#/login">دخول</a></div>';
+    return;
+  }
+  var link = storeUrl() + '?ref=' + encodeURIComponent(s.uid);
+  v.innerHTML = '<div class="panel"><h4>نقاطي وشاراتي</h4><div id="rwTop" class="hint">بنحسب…</div>'+
+      '<div class="badges" id="rwBadges" style="margin-top:10px"></div></div>'+
+    '<div class="panel"><h4>لوحة الترتيب — الأكثر مساهمة</h4><div id="rwBoard"><div class="hint">بنحسب…</div></div></div>'+
     '<div class="panel"><h4>ادعي أصحابك</h4>'+
-      '<div class="hint">ابعت اللينك ده، وكل صاحب يدخل منه بيتحسبلك.</div>'+
+      '<div class="hint">اللينك ده بيخصك. نقاط الدعوات بتتحسب في مرحلة الدعوات اللي جاية بعد ما نتأكد إن الصاحب حساب حقيقي.</div>'+
       '<div class="field"><input id="inviteLink" type="text" value="'+esc(link)+'" readonly style="direction:ltr"></div>'+
       shareRow(link, 'تطبيقاتي | TATBEQATY 📱 — متجر تطبيقات مجاني')+
-      (s ? '<button class="btn ghost small" id="inviteDone" style="margin-top:10px">صاحبي دخل من اللينك</button>' : '<div class="hint">سجل دخول عشان اللينك يتحسبلك.</div>')+
     '</div>';
   bindCopy(v);
-  var d = document.getElementById('inviteDone');
-  if (d) d.onclick = function(){
-    var k = 'tbq.invites.' + (s.uid||'anon');
-    var n = Number(localStorage.getItem(k)||0) + 1;
-    try{ localStorage.setItem(k, String(n)); }catch(e){}
-    toast('اتحسبلك صاحب جديد ✅'); renderRewards();
-  };
+  listMyPoints(function(rows){
+    var sum = pointsSummary(rows);
+    var top = document.getElementById('rwTop');
+    if (top) top.innerHTML = '<div style="font-size:28px;font-weight:900;margin:4px 0">'+sum.total+' نقطة</div>'+
+      '<div>اليوم: <b>'+sum.today+'</b> من سقف '+POINTS_DAILY_CAP+' نقطة • حركات مسجلة: <b>'+sum.count+'</b></div>'+
+      '<div style="margin-top:6px">تقييم: '+POINTS.review+' • تحميل: '+POINTS.download+' • اقتراح مقبول: '+POINTS.suggestion+' • بلاغ اتحل: '+POINTS.report+'</div>';
+    var bb = document.getElementById('rwBadges');
+    if (bb) bb.innerHTML = badgesFor(sum).map(function(b){
+      var on = b.have >= b.need;
+      return '<div class="badge'+(on?' on':'')+'"><span>'+b.icon+'</span><b>'+esc(b.label)+'</b><small>'+esc(b.hint)+'</small></div>';
+    }).join('');
+  });
+  listRanks(function(rk){
+    var box = document.getElementById('rwBoard'); if (!box) return;
+    if (!rk.length){ box.innerHTML = '<div class="hint">مفيش مشاركات مسجلة لسه — كن أول واحد.</div>'; return; }
+    box.innerHTML = rk.map(function(r, i){
+      var medal = i===0?'🥇':(i===1?'🥈':(i===2?'🥉':(i+1)+'.'));
+      return '<div class="devrow"><div style="width:34px;font-weight:900">'+medal+'</div><div style="flex:1;min-width:0"><b>'+esc(r.name||'مستخدم')+'</b></div><b style="color:#4ade80">'+Number(r.points||0)+'</b></div>';
+    }).join('');
+  });
   translateDom(v);
 }
 
@@ -1755,7 +1809,7 @@ function renderEarnings(){
     '<div class="panel"><h4>تطبيقاتك وأهليتها للربح</h4><div id="eApps"><div class="hint">بنحمّل…</div></div></div>'+
     '<div class="panel"><h4>طلب سحب</h4><div class="msg" id="eMsg"></div>'+
       '<div class="field"><label>المبلغ (جنيه)</label><input id="wAmt" type="text" inputmode="decimal" placeholder="0.00" style="direction:ltr"></div>'+
-      '<div class="field"><label>وسيلة الدفع</label><select id="wMethod"><option value="vodafone">فودافون كاش</option><option value="bank">تحويل بنكي</option></select></div>'+
+      '<div class="field"><label>وسيلة الدفع <span style="color:var(--dim2);font-weight:400">(بيانات فقط — الدفع غير مفعّل)</span></label><select id="wMethod"><option value="vodafone">فودافون كاش</option><option value="bank">تحويل بنكي</option></select></div>'+
       '<div class="field"><label>رقم المحفظة أو الحساب</label><input id="wDetails" type="text" placeholder="01xxxxxxxxx أو IBAN" style="direction:ltr"></div>'+
       '<button class="btn primary" id="wBtn">إرسال طلب السحب</button>'+
       '<p class="hint" style="margin-top:8px">الطلب بيتسجل وبيراجعه فريق المتجر. مفيش تحويل تلقائي، ومفيش دفع فعلي لحد ما يتم تفعيل نظام دفع معتمد — بيانات الوسيلة بتتحفظ للمراجعة بس.</p></div>'+
@@ -2833,7 +2887,7 @@ function refreshAuthSlot(){
   var s = session(), box = document.getElementById('authSlot');
   if (!s){ box.innerHTML = '<a class="iconbtn" href="/sites/store/tatbeqaty.apk" target="_blank" rel="noopener">⬇ التطبيق</a><a class="iconbtn" href="#/login">دخول</a>'; return; }
   var label = isAdminUser() ? 'لوحة المراجعة' : 'تطبيقي';
-  box.innerHTML = '<a class="iconbtn" href="/sites/store/tatbeqaty.apk" target="_blank" rel="noopener">⬇ التطبيق</a><a class="iconbtn" id="bellBtn" href="#/notifications">🔔</a><a class="iconbtn" href="#/mine">مكتبتي</a><a class="iconbtn" href="#/earnings">أرباحي</a><a class="iconbtn" href="'+(isAdminUser()?'#/admin':'#/myapps')+'">'+label+'</a><button class="iconbtn" id="outBtn">خروج</button>';
+  box.innerHTML = '<a class="iconbtn" href="/sites/store/tatbeqaty.apk" target="_blank" rel="noopener">⬇ التطبيق</a><a class="iconbtn" id="bellBtn" href="#/notifications">🔔</a><a class="iconbtn" href="#/mine">مكتبتي</a><a class="iconbtn" href="#/rewards">نقاطي</a><a class="iconbtn" href="#/earnings">أرباحي</a><a class="iconbtn" href="'+(isAdminUser()?'#/admin':'#/myapps')+'">'+label+'</a><button class="iconbtn" id="outBtn">خروج</button>';
   document.getElementById('outBtn').onclick = function(){ clearSession(); refreshAuthSlot(); toast('تم الخروج'); location.hash = '#/'; };
   updateBell();
 }
