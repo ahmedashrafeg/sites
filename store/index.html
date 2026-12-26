@@ -948,7 +948,9 @@ function renderApp(id){
       '<li>اضغط «تحميل APK» واستنى الملف ينزل.</li>'+
       '<li>افتح الملف من إشعار التحميل.</li>'+
       '<li>لو ظهرت رسالة «مصدر غير معروف» اضغط <b>الإعدادات</b> واسمح للمتصفح.</li>'+
-      '<li>ارجع واضغط <b>تثبيت</b>.</li></ol></div>';
+      '<li>ارجع واضغط <b>تثبيت</b>.</li></ol></div>'+
+    '<div class="adslot" id="adApp"></div>';
+  setTimeout(function(){ if (typeof mountAds === 'function') mountAds(); }, 0);
 
   try { if (!sessionStorage.getItem('tbq.seen.'+app.id)) { sessionStorage.setItem('tbq.seen.'+app.id,'1'); bumpViews(app.id); } } catch(e){}
   var dl = document.getElementById('dlBtn');
