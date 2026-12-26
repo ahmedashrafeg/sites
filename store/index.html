@@ -440,7 +440,7 @@ function signUp(email, password, name, cb){
     saveSession(s);
     var prof = {displayName:name, email:email, role:'developer', createdAt:new Date().toISOString()};
     try{ var rf = localStorage.getItem('tbq.ref'); if (rf) prof.referredBy = rf; }catch(e){}
-    xhr('PATCH', FS+'/profiles/'+d.localId+'?key='+FB.apiKey, {fields:fsFields(prof)}, d.idToken, function(){ cb(null, s); });
+    xhr('PATCH', FS+'/profiles/'+d.localId+'?key='+FB.apiKey, {fields:fsFields(prof)}, d.idToken, function(){ registerInvite(); cb(null, s); });
   });
 }
 function signIn(email, password, cb){
@@ -451,7 +451,7 @@ function signIn(email, password, cb){
       var prof = (pst === 200 && pd && pd.fields) ? fsParse(pd.fields) : null;
       if (prof && prof.banned){ cb('الحساب ده محظور. تواصل مع إدارة المتجر.', null); return; }
       if (prof && prof.displayName) s.name = prof.displayName;
-      saveSession(s); cb(null, s);
+      saveSession(s); registerInvite(); cb(null, s);
     });
   });
 }
@@ -1564,6 +1564,46 @@ function renderCommunity(){
 }
 
 /* ---------- النقاط والشارات ---------- */
+/* ---------- دعوة الأصدقاء (بيانات حقيقية) ---------- */
+function captureRef(){
+  try{
+    var r = new URLSearchParams(location.search).get('ref');
+    if (r && r.length > 8) localStorage.setItem('tbq.ref', r);
+  }catch(e){}
+}
+function registerInvite(){
+  var s = session(); if (!s) return;
+  var ref = null; try{ ref = localStorage.getItem('tbq.ref'); }catch(e){}
+  if (!ref || ref === s.uid) return;
+  var id = ref + '_' + s.uid;
+  var body = {fields:fsFields({inviterId:ref, inviteeId:s.uid, status:'joined', createdAt:new Date().toISOString(), verifiedAt:''})};
+  xhr('PATCH', FS+'/invites/'+encodeURIComponent(id)+'?key='+FB.apiKey, body, s.token, function(st){
+    if (st === 200){ try{ localStorage.removeItem('tbq.ref'); }catch(e){} }
+  });
+}
+function markInviteVerified(){
+  var s = session(); if (!s) return;
+  var q = {structuredQuery:{from:[{collectionId:'invites'}], where:{fieldFilter:{field:{fieldPath:'inviteeId'}, op:'EQUAL', value:{stringValue:s.uid}}}, limit:5}};
+  xhr('POST', FS+':runQuery?key='+FB.apiKey, q, s.token, function(st, d){
+    if (st !== 200 || !d) return;
+    for (var i=0;i<d.length;i++){
+      var doc = d[i].document; if (!doc) continue;
+      var o = docToObj(doc); if (o.status === 'verified') continue;
+      var id = doc.name.split('/').pop();
+      xhr('PATCH', FS+'/invites/'+encodeURIComponent(id)+'?key='+FB.apiKey+'&updateMask.fieldPaths=status&updateMask.fieldPaths=verifiedAt',
+          {fields:fsFields({status:'verified', verifiedAt:new Date().toISOString()})}, s.token, function(){});
+    }
+  });
+}
+function listMyInvites(cb){
+  var s = session(); if (!s){ cb([]); return; }
+  var q = {structuredQuery:{from:[{collectionId:'invites'}], where:{fieldFilter:{field:{fieldPath:'inviterId'}, op:'EQUAL', value:{stringValue:s.uid}}}, limit:100}};
+  xhr('POST', FS+':runQuery?key='+FB.apiKey, q, s.token, function(st, d){
+    if (st !== 200 || !d){ cb([]); return; }
+    var out=[]; for (var i=0;i<d.length;i++){ if (d[i].document) out.push(docToObj(d[i].document)); }
+    cb(out);
+  });
+}
 function pointsTodayKey(){ return new Date().toISOString().slice(0,10); }
 var POINTS = {review:5, download:2, suggestion:10, report:10, follow:1};
 var POINTS_MAX = 20;           // أقصى نقاط لأي حركة واحدة (بتتحقق كمان في قواعد الأمان)
@@ -1575,7 +1615,7 @@ function awardPoints(action, targetId, cb){
   var id = s.uid + '_' + action + '_' + String(targetId || 'none');
   var body = {fields:fsFields({userId:s.uid, action:action, targetId:String(targetId||''), points:p, day:pointsTodayKey(), createdAt:new Date().toISOString()})};
   xhr('PATCH', FS+'/points_ledger/'+encodeURIComponent(id)+'?key='+FB.apiKey, body, s.token, function(st){
-    if (st === 200){ syncRank(); if (cb) cb(true); }
+    if (st === 200){ syncRank(); markInviteVerified(); if (cb) cb(true); }
     else { if (cb) cb(false, st===403 ? 'dup' : 'fail'); }
   });
 }
@@ -1632,6 +1672,7 @@ function renderRewards(){
   var link = storeUrl() + '?ref=' + encodeURIComponent(s.uid);
   v.innerHTML = '<div class="panel"><h4>نقاطي وشاراتي</h4><div id="rwTop" class="hint">بنحسب…</div>'+
       '<div class="badges" id="rwBadges" style="margin-top:10px"></div></div>'+
+    '<div class="panel"><h4>دعواتي</h4><div id="rwInv"><div class="hint">بنحسب…</div></div></div>'+
     '<div class="panel"><h4>لوحة الترتيب — الأكثر مساهمة</h4><div id="rwBoard"><div class="hint">بنحسب…</div></div></div>'+
     '<div class="panel"><h4>ادعي أصحابك</h4>'+
       '<div class="hint">اللينك ده بيخصك. نقاط الدعوات بتتحسب في مرحلة الدعوات اللي جاية بعد ما نتأكد إن الصاحب حساب حقيقي.</div>'+
@@ -1650,6 +1691,16 @@ function renderRewards(){
       var on = b.have >= b.need;
       return '<div class="badge'+(on?' on':'')+'"><span>'+b.icon+'</span><b>'+esc(b.label)+'</b><small>'+esc(b.hint)+'</small></div>';
     }).join('');
+  });
+  listMyInvites(function(inv){
+    var box = document.getElementById('rwInv'); if (!box) return;
+    if (!inv.length){ box.innerHTML = '<div class="hint">مفيش حد دخل من لينكك لسه. ابعت اللينك لأصحابك.</div>'; return; }
+    var ver = inv.filter(function(x){ return x.status==='verified'; }).length;
+    box.innerHTML = '<div class="hint" style="margin-bottom:8px">دخلوا من لينكك: <b>'+inv.length+'</b> • اتحققوا بنشاط حقيقي: <b>'+ver+'</b> • نقاط الدعوات بتتحسب بعد مراجعة الإدارة.</div>'+
+      inv.slice(0,20).map(function(x){
+        var ok = x.status==='verified';
+        return '<div class="devrow"><div style="flex:1;font-size:12px">'+esc(String(x.createdAt||'').slice(0,10))+'</div><span style="font-size:12px;color:'+(ok?'#4ade80':'#fbbf24')+'">'+(ok?'متحقق':'مسجّل')+'</span></div>';
+      }).join('');
   });
   listRanks(function(rk){
     var box = document.getElementById('rwBoard'); if (!box) return;
@@ -2002,8 +2053,13 @@ function mountEarningsAdmin(){
       if (st!==200 || !d){ box.innerHTML='<div class="hint">مش قادر أقرأ بيانات التحميلات.</div>'; return; }
       var ev=[]; for (var i=0;i<d.length;i++){ if (d[i].document) ev.push(docToObj(d[i].document)); }
       var byDid={}; ev.forEach(function(x){ var k=x.did||'?'; byDid[k]=(byDid[k]||0)+1; });
+      var byApp={}; ev.forEach(function(x){ var k=x.appId||'?'; byApp[k]=(byApp[k]||0)+1; });
       var sus=Object.keys(byDid).filter(function(k){ return byDid[k]>=20; }).sort(function(a,b){ return byDid[b]-byDid[a]; });
-      var head='<div class="hint">إجمالي أحداث التحميل الموثّقة: '+ev.length+' • أجهزة مشبوهة (٢٠+ تحميل): '+sus.length+'</div>';
+      var appRows=Object.keys(byApp).sort(function(a,b){ return byApp[b]-byApp[a]; }).slice(0,12).map(function(k){
+        return '<div class="devrow"><div style="flex:1;min-width:0;font-size:12px">'+esc(String(k).slice(0,24))+'</div><b style="color:#4ade80">'+byApp[k]+'</b></div>';
+      }).join('');
+      var head='<div class="hint">إجمالي أحداث التحميل الموثّقة: '+ev.length+' • أجهزة مشبوهة (٢٠+ تحميل): '+sus.length+'</div>'+
+        '<div style="margin-top:10px;font-size:12px;font-weight:700">التحميلات الموثّقة لكل تطبيق</div>'+(appRows||'<div class="hint">مفيش أحداث تحميل مسجلة لسه.</div>');
       box.innerHTML = head + (sus.length ? sus.slice(0,10).map(function(k){
         return '<div class="devrow"><div style="flex:1">'+esc(k.slice(0,14))+'…</div><b style="color:#f87171">'+byDid[k]+'</b></div>';
       }).join('') : '<div class="hint">مفيش أجهزة مشبوهة دلوقتي.</div>');
@@ -2927,6 +2983,7 @@ function route(){
 window.addEventListener('hashchange', route);
 (function(){ try{ var m = location.search.match(/[?&]ref=([^&]+)/); if (m){ localStorage.setItem('tbq.ref', decodeURIComponent(m[1])); } }catch(e){} })();
 (function(){ var s = getSession(); if (s && s.refreshToken){ refreshSession(function(){}); } })();
+(function(){ try{ if (getSession()) registerInvite(); }catch(e){} })();
 refreshAuthSlot();
 route();
 try{ if(/[?&]inst=1/.test(location.search)) logInstall('android'); window.addEventListener('appinstalled', function(){ try{ localStorage.removeItem('tbq.inst'); }catch(e){} logInstall('web'); }); }catch(e){}
