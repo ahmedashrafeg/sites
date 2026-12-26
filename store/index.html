@@ -740,8 +740,8 @@ function renderHome(){
     '<div class="reqcta-h">📣 اطلب تطبيقك | اطلب مبرمجًا</div>'+
     '<div class="reqcta-p">مش لاقي التطبيق اللي محتاجه؟ أو عندك فكرة تطبيق وعايز مبرمج يبنيها لك؟<br>اكتب طلبك وهيتشاف جوه المتجر — التواصل جوه المنصة، ومفيش أي مدفوعات أو ضمانات مالية.</div>'+
     '<div class="reqcta-b">'+
-      '<a class="btn primary" href="#/community?kind=app">📱 اطلب تطبيق</a>'+
-      '<a class="btn ghost" href="#/community?kind=dev">🧑‍💻 اطلب مبرمجًا</a>'+
+      '<a class="btn primary" href="#/request">📱 اطلب تطبيقك</a>'+
+      '<a class="btn ghost" href="#/jobs">🧑‍💻 اطلب مبرمجًا</a>'+
     '</div>'+
   '</div>'+
   '<div class="cta-big">'+
@@ -3133,6 +3133,7 @@ function renderAdmin(){
         '<div style="display:flex;gap:8px"><button class="btn primary" id="ed_save">حفظ ونشر</button><button class="btn ghost" id="ed_cancel">إلغاء</button></div>'+
       '</div></div>'+
     '<div class="panel"><h4>طلبات المجتمع</h4><div class="hint">«قفل» بيخفي الطلب من الصفحة العامة من غير ما يتمسح.</div><div id="rqAdmin"><div class="hint">بنحمّل…</div></div></div>'+
+    '<div class="panel"><h4>طلبات التطبيقات والمبرمجين</h4><div class="hint">كل طلبات السوق. «إخفاء» بيشيلها من العرض العام من غير حذف.</div><div class="msg" id="jbm"></div><div id="jbAdmin"><div class="hint">بنحمّل…</div></div></div>'+
     '<div class="panel"><h4>التطبيقات المنشورة</h4><div id="pub"><div class="hint">بنحمّل…</div></div></div>'+
     '<div class="panel"><h4>إرسال إشعار للمستخدمين</h4>'+
       '<div class="msg" id="nm"></div>'+
@@ -3166,8 +3167,8 @@ function renderAdmin(){
     '<div class="panel"><h4>التصنيفات</h4><div id="cats2"><div class="hint">بنحمّل…</div></div></div>';
 
   // ===== لوحة الإدارة المركزية: تبويبات + أرقام حقيقية =====
-  var ATABS = [['dash','📊 اللوحة'],['review','📥 المراجعة'],['apps','📱 التطبيقات'],['community','👥 المجتمع'],['tickets','🎫 التذاكر'],['notify','🔔 الإشعارات'],['ads','📣 الإعلانات'],['settings','⚙️ الإعدادات']];
-  var AMAP = ['review','apps','community','apps','notify','settings','ads','ads','tickets','settings','community','community','community'];
+  var ATABS = [['dash','📊 اللوحة'],['review','📥 المراجعة'],['apps','📱 التطبيقات'],['community','👥 المجتمع'],['jobs','🧾 الطلبات'],['tickets','🎫 التذاكر'],['notify','🔔 الإشعارات'],['ads','📣 الإعلانات'],['settings','⚙️ الإعدادات']];
+  var AMAP = ['review','apps','community','jobs','apps','notify','settings','ads','ads','tickets','settings','community','community','community'];
   var dash = document.createElement('div');
   dash.className = 'panel';
   dash.innerHTML = '<h4>لوحة القيادة</h4><div class="hint" style="margin-bottom:8px">أرقام حقيقية من قاعدة البيانات، مش تقديرات.</div><div id="dashGrid" class="stats"></div><div class="msg" id="dashMsg"></div>';
@@ -3396,6 +3397,42 @@ function renderAdmin(){
     });
   }
   drawAds();
+  function drawJobsAdmin(){
+    var box = document.getElementById('jbAdmin'); if (!box) return;
+    listJobs(function(all){
+      var b2 = document.getElementById('jbAdmin'); if (!b2) return;
+      if (!all.length){ b2.innerHTML = '<div class="hint">مفيش طلبات لسه.</div>'; return; }
+      b2.innerHTML = all.map(function(j){
+        return '<div style="padding:10px 0;border-top:1px solid var(--line)">'+
+          '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><b style="font-size:13px">'+esc(j.title||'')+'</b>'+
+            '<span class="tag">'+esc(JOB_STATUS[j.status]||j.status||'')+'</span>'+
+            (j.hidden?'<span class="tag">مخفي</span>':'')+
+            '<span class="hint" style="margin-inline-start:auto">'+esc(j.ownerName||'')+' • '+esc(String(j.createdAt||'').slice(0,10))+'</span></div>'+
+          '<div class="hint" style="margin:4px 0">'+esc(String(j.idea||'').slice(0,160))+'</div>'+
+          '<div style="display:flex;gap:6px;flex-wrap:wrap">'+
+            '<a class="mini" href="#/job/'+esc(j.id)+'">فتح</a>'+
+            '<button class="mini" data-jhide="'+esc(j.id)+'" data-hv="'+(j.hidden?'0':'1')+'">'+(j.hidden?'إظهار':'إخفاء')+'</button>'+
+            '<button class="mini no" data-jdel="'+esc(j.id)+'">حذف</button>'+
+          '</div></div>';
+      }).join('');
+      b2.onclick = function(e){
+        var t = e.target;
+        var hId = t.getAttribute && t.getAttribute('data-jhide');
+        if (hId){
+          var hv = t.getAttribute('data-hv') === '1';
+          xhr('PATCH', FS+'/jobs/'+encodeURIComponent(hId)+'?updateMask.fieldPaths=hidden&key='+FB.apiKey, {fields:fsFields({hidden:hv})}, session().token, function(st){
+            toast(st===200?(hv?'اتخفت':'ظهرت'):'فشل'); drawJobsAdmin();
+          });
+        }
+        var dId = t.getAttribute && t.getAttribute('data-jdel');
+        if (dId){
+          if (t.getAttribute('data-confirm') !== '1'){ t.setAttribute('data-confirm','1'); t.textContent='تأكيد الحذف؟'; return; }
+          xhr('DELETE', FS+'/jobs/'+encodeURIComponent(dId)+'?key='+FB.apiKey, null, session().token, function(st){ toast(st===200?'اتحذف':'فشل'); drawJobsAdmin(); });
+        }
+      };
+    });
+  }
+  drawJobsAdmin();
   drawTickets();
   var adAdd = document.getElementById('ad_add');
   if (adAdd) adAdd.onclick = function(){
@@ -3702,6 +3739,431 @@ function mountAds(){
   }
   if (appSlot && !appSlot.getAttribute('data-done')){ injectAdSlot(appSlot, AD_CODE.app); appSlot.setAttribute('data-done','1'); }
 }
+
+/* ================= اطلب تطبيقك | اطلب مبرمجًا (سوق الطلبات) ================= */
+var JOB_STATUS = {open:'مفتوح للعروض', assigned:'اتعيّن مبرمج', in_progress:'شغال عليه', delivered:'اتسلّم', completed:'مكتمل', cancelled:'ملغي', blocked:'موقوف'};
+var JOB_PLATFORMS = [['android','أندرويد'],['ios','آيفون'],['web','ويب'],['both','أندرويد + ويب']];
+function jobPlatLabel(k){ for (var i=0;i<JOB_PLATFORMS.length;i++){ if (JOB_PLATFORMS[i][0]===k) return JOB_PLATFORMS[i][1]; } return k||'—'; }
+function jobStatusChip(st){ return '<span class="tag">'+esc(JOB_STATUS[st]||st||'')+'</span>'; }
+function jobNewId(){ return 'j' + Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+function jobLines(txt){ return String(txt||'').split(/\r?\n/).map(function(x){ return x.trim(); }).filter(function(x){ return x; }); }
+
+function createJob(doc, cb){
+  var s = session(); if (!s){ cb('لازم تسجل دخول'); return; }
+  var id = jobNewId();
+  var now = new Date().toISOString();
+  var body = {fields:fsFields({
+    ownerId:s.uid, ownerName:(s.name||s.email||'مستخدم'),
+    title:doc.title||'', idea:doc.idea||'', goal:doc.goal||'',
+    platform:doc.platform||'android', features:doc.features||'', design:doc.design||'',
+    needAuth:!!doc.needAuth, needDb:!!doc.needDb, needAdmin:!!doc.needAdmin,
+    needNotif:!!doc.needNotif, needAds:!!doc.needAds,
+    budget:doc.budget||'', timeline:doc.timeline||'', files:(doc.files||[]).join('\n'),
+    status:'open', assignedDevId:'', assignedDevName:'', hidden:false,
+    createdAt:now, updatedAt:now
+  })};
+  xhr('PATCH', FS+'/jobs/'+id+'?key='+FB.apiKey, body, s.token, function(st){
+    if (st !== 200){ cb('فشل إرسال الطلب ('+st+')'); return; }
+    createNotification({audience:'devs', type:'job', title:'طلب جديد في السوق', body:(doc.title||'').slice(0,120), ref:id, createdAt:now});
+    cb(null, id);
+  });
+}
+function listJobs(cb){
+  fetch(FS+'/jobs?pageSize=200&key='+FB.apiKey).then(function(r){ return r.json(); }).then(function(d){
+    var out = (d && d.documents) ? d.documents.map(docToObj) : [];
+    out.sort(function(a,b){ return String(b.createdAt||'').localeCompare(String(a.createdAt||'')); });
+    cb(out);
+  }).catch(function(){ cb([]); });
+}
+function getJob(id, cb){
+  xhr('GET', FS+'/jobs/'+encodeURIComponent(id)+'?key='+FB.apiKey, null, session()?session().token:null, function(st, d){
+    if (st !== 200 || !d || !d.fields){ cb('الطلب مش موجود', null); return; }
+    cb(null, docToObj(d));
+  });
+}
+function patchJob(id, fields, cb){
+  var s = session(); if (!s){ cb('لازم تسجل دخول'); return; }
+  var mask = Object.keys(fields).map(function(k){ return 'updateMask.fieldPaths='+k; }).join('&');
+  xhr('PATCH', FS+'/jobs/'+encodeURIComponent(id)+'?'+mask+'&key='+FB.apiKey, {fields:fsFields(fields)}, s.token, function(st){ cb(st===200?null:('فشل التحديث ('+st+')')); });
+}
+function listOffers(jobId, cb){
+  fetch(FS+'/jobs/'+encodeURIComponent(jobId)+'/offers?pageSize=50&key='+FB.apiKey).then(function(r){ return r.json(); }).then(function(d){
+    var out = (d && d.documents) ? d.documents.map(docToObj) : [];
+    out.sort(function(a,b){ return String(b.createdAt||'').localeCompare(String(a.createdAt||'')); });
+    cb(out);
+  }).catch(function(){ cb([]); });
+}
+function addOffer(jobId, message, cb){
+  var s = session(); if (!s){ cb('لازم تسجل دخول'); return; }
+  var now = new Date().toISOString();
+  var body = {fields:fsFields({devId:s.uid, devName:(s.name||s.email||'مبرمج'), message:message||'', status:'pending', createdAt:now})};
+  xhr('PATCH', FS+'/jobs/'+encodeURIComponent(jobId)+'/offers/'+encodeURIComponent(s.uid)+'?key='+FB.apiKey, body, s.token, function(st){
+    if (st !== 200){ cb('فشل إرسال العرض ('+st+')'); return; }
+    getJob(jobId, function(err, job){
+      if (job && job.ownerId) createNotification({userId:job.ownerId, type:'offer', title:'عرض جديد على طلبك', body:(s.name||'مبرمج')+' بعت عرض على «'+(job.title||'')+'»', ref:jobId, createdAt:now});
+      cb(null);
+    });
+  });
+}
+function acceptOffer(jobId, devId, devName, cb){
+  getJob(jobId, function(e0, job0){
+    var ttl = (job0 && job0.title) ? job0.title : 'الطلب';
+    patchJob(jobId, {assignedDevId:devId, assignedDevName:devName||'', status:'assigned', updatedAt:new Date().toISOString()}, function(err){
+      if (err){ cb(err); return; }
+      createNotification({userId:devId, type:'job', title:'اتقبل عرضك', body:'صاحب الطلب اختارك تشتغل على «'+ttl+'»', ref:jobId, createdAt:new Date().toISOString()});
+      cb(null);
+    });
+  });
+}
+function listJobMsgs(jobId, cb){
+  fetch(FS+'/jobs/'+encodeURIComponent(jobId)+'/msgs?pageSize=200&key='+FB.apiKey, {headers: session()?{Authorization:'Bearer '+session().token}:{}}).then(function(r){ return r.json(); }).then(function(d){
+    var out = (d && d.documents) ? d.documents.map(docToObj) : [];
+    out.sort(function(a,b){ return String(a.createdAt||'').localeCompare(String(b.createdAt||'')); });
+    cb(out);
+  }).catch(function(){ cb([]); });
+}
+function addJobMsg(jobId, text, cb){
+  var s = session(); if (!s){ cb('لازم تسجل دخول'); return; }
+  var id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2,5);
+  var body = {fields:fsFields({fromId:s.uid, fromName:(s.name||s.email||'مستخدم'), text:text, createdAt:new Date().toISOString()})};
+  xhr('PATCH', FS+'/jobs/'+encodeURIComponent(jobId)+'/msgs/'+id+'?key='+FB.apiKey, body, s.token, function(st){ cb(st===200?null:'فشل الإرسال ('+st+')'); });
+}
+function listJobUpdates(jobId, cb){
+  fetch(FS+'/jobs/'+encodeURIComponent(jobId)+'/updates?pageSize=100&key='+FB.apiKey).then(function(r){ return r.json(); }).then(function(d){
+    var out = (d && d.documents) ? d.documents.map(docToObj) : [];
+    out.sort(function(a,b){ return String(a.createdAt||'').localeCompare(String(b.createdAt||'')); });
+    cb(out);
+  }).catch(function(){ cb([]); });
+}
+function addJobUpdate(jobId, status, note, cb){
+  var s = session(); if (!s){ cb('لازم تسجل دخول'); return; }
+  var id = 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2,5);
+  var body = {fields:fsFields({fromId:s.uid, fromName:(s.name||s.email||'مستخدم'), status:status||'', note:note||'', createdAt:new Date().toISOString()})};
+  xhr('PATCH', FS+'/jobs/'+encodeURIComponent(jobId)+'/updates/'+id+'?key='+FB.apiKey, body, s.token, function(st){ cb(st===200?null:'فشل الحفظ ('+st+')'); });
+}
+function addJobReview(jobId, devId, stars, text, cb){
+  var s = session(); if (!s){ cb('لازم تسجل دخول'); return; }
+  var id = s.uid + '_' + jobId;
+  var body = {fields:fsFields({jobId:jobId, devId:devId, ownerId:s.uid, stars:Number(stars)||5, text:text||'', createdAt:new Date().toISOString()})};
+  xhr('PATCH', FS+'/reviews_jobs/'+encodeURIComponent(id)+'?key='+FB.apiKey, body, s.token, function(st){ cb(st===200?null:'فشل حفظ التقييم ('+st+')'); });
+}
+
+function renderRequest(){
+  var v = document.getElementById('view');
+  var s = session();
+  if (!s){
+    v.innerHTML = '<div class="panel"><h4>اطلب تطبيقك | اطلب مبرمجًا</h4><p>سجّل دخول الأول عشان تبعت طلبك وتتابعه.</p><a class="btn primary" href="#/login">دخول</a></div>';
+    return;
+  }
+  v.innerHTML = '<div class="panel"><h4>اطلب تطبيقك | اطلب مبرمجًا</h4>'+
+    '<div class="hint">اكتب طلبك بالتفصيل، والمبرمجين المسجلين في المتجر هيشوفوه ويبعتوا عروضهم. التواصل والمتابعة كلها جوه المتجر.</div>'+
+    '<div class="msg warn" style="display:block;margin:10px 0">المتجر مش بيتعامل في الفلوس ومبيدّيش أي ضمان مالي على الشغل. أي اتفاق مالي بينك وبين المبرمج برّه مسؤوليتكم، وإحنا مش طرف فيه.</div>'+
+    '<div class="field"><label>١) عنوان الطلب *</label><input id="j_title" type="text" placeholder="مثال: تطبيق متابعة مصاريف بسيط"></div>'+
+    '<div class="field"><label>٢) فكرة التطبيق *</label><textarea id="j_idea" placeholder="اشرح الفكرة في سطرين"></textarea></div>'+
+    '<div class="field"><label>٣) الهدف ولمين</label><input id="j_goal" type="text" placeholder="مثال: لأصحاب المشاريع الصغيرة"></div>'+
+    '<div class="row2">'+
+      '<div class="field"><label>٤) المنصة</label><select id="j_platform">'+JOB_PLATFORMS.map(function(x){ return '<option value="'+x[0]+'">'+x[1]+'</option>'; }).join('')+'</select></div>'+
+      '<div class="field"><label>٥) التصميم</label><select id="j_design"><option value="simple">بسيط وسريع</option><option value="modern">عصري</option><option value="custom">مخصص</option></select></div>'+
+    '</div>'+
+    '<div class="field"><label>٦) المميزات المطلوبة</label><textarea id="j_features" placeholder="ميزة في كل سطر"></textarea></div>'+
+    '<div class="row2">'+
+      '<div class="field"><label>٧) تسجيل دخول؟</label><select id="j_auth"><option value="no">مش محتاج</option><option value="yes">محتاج</option></select></div>'+
+      '<div class="field"><label>٨) قاعدة بيانات؟</label><select id="j_db"><option value="no">مش محتاج</option><option value="yes">محتاج</option></select></div>'+
+    '</div>'+
+    '<div class="row2">'+
+      '<div class="field"><label>٩) لوحة إدارة؟</label><select id="j_admin"><option value="no">مش محتاج</option><option value="yes">محتاج</option></select></div>'+
+      '<div class="field"><label>١٠) إشعارات؟</label><select id="j_notif"><option value="no">مش محتاج</option><option value="yes">محتاج</option></select></div>'+
+    '</div>'+
+    '<div class="row2">'+
+      '<div class="field"><label>١١) إعلانات؟</label><select id="j_ads"><option value="no">مش محتاج</option><option value="yes">محتاج</option></select></div>'+
+      '<div class="field"><label>١٢) الميزانية التقديرية (اختياري)</label><input id="j_budget" type="text" placeholder="للعلم فقط — المتجر مش بيتعامل في الفلوس"></div>'+
+    '</div>'+
+    '<div class="row2">'+
+      '<div class="field"><label>١٣) الوقت المتوقع</label><input id="j_time" type="text" placeholder="مثال: أسبوعين"></div>'+
+      '<div class="field"><label>١٤) ملفات أو روابط مرجعية</label><input id="j_files" type="text" placeholder="لينك في كل سطر"></div>'+
+    '</div>'+
+    '<button class="btn primary" id="j_send">ابعت الطلب</button>'+
+    '<div class="msg" id="j_m"></div></div>'+
+    '<div class="panel"><h4>طلباتي</h4><div id="j_mine"><div class="hint">بنحمّل…</div></div></div>';
+  var send = document.getElementById('j_send');
+  send.onclick = function(){
+    var title = (document.getElementById('j_title').value||'').trim();
+    var idea = (document.getElementById('j_idea').value||'').trim();
+    if (title.length < 4){ showMsg('j_m','اكتب عنوان واضح للطلب','err'); return; }
+    if (idea.length < 10){ showMsg('j_m','اكتب فكرة التطبيق بالتفصيل شوية','err'); return; }
+    send.disabled = true;
+    createJob({
+      title:title, idea:idea,
+      goal:(document.getElementById('j_goal').value||'').trim(),
+      platform:document.getElementById('j_platform').value,
+      design:document.getElementById('j_design').value,
+      features:(document.getElementById('j_features').value||'').trim(),
+      needAuth:document.getElementById('j_auth').value==='yes',
+      needDb:document.getElementById('j_db').value==='yes',
+      needAdmin:document.getElementById('j_admin').value==='yes',
+      needNotif:document.getElementById('j_notif').value==='yes',
+      needAds:document.getElementById('j_ads').value==='yes',
+      budget:(document.getElementById('j_budget').value||'').trim(),
+      timeline:(document.getElementById('j_time').value||'').trim(),
+      files:jobLines(document.getElementById('j_files').value)
+    }, function(err, id){
+      send.disabled = false;
+      if (err){ showMsg('j_m', err, 'err'); return; }
+      toast('اتسجل طلبك ✅');
+      location.hash = '#/job/' + id;
+    });
+  };
+  listJobs(function(all){
+    var mine = all.filter(function(j){ return j.ownerId === s.uid && !j.hidden; });
+    var box = document.getElementById('j_mine'); if (!box) return;
+    if (!mine.length){ box.innerHTML = '<div class="hint">مفيش طلبات لسه.</div>'; return; }
+    box.innerHTML = mine.map(function(j){
+      return '<a class="devrow" href="#/job/'+esc(j.id)+'"><div style="flex:1;min-width:0"><b style="font-size:13.5px">'+esc(j.title)+'</b>'+
+        '<div class="hint">'+esc(JOB_STATUS[j.status]||j.status||'')+' • '+esc(j.createdAt||'').slice(0,10)+'</div></div><span class="go">›</span></a>';
+    }).join('');
+  });
+}
+
+function renderJobs(){
+  var v = document.getElementById('view');
+  var s = session();
+  var tab = 'open';
+  if (/[?&]tab=mine/.test(location.hash)) tab = 'mine';
+  else if (/[?&]tab=work/.test(location.hash)) tab = 'work';
+  v.innerHTML = '<div class="panel"><h4>اطلب تطبيقك | اطلب مبرمجًا</h4>'+
+    '<div class="chips" id="jb_tabs">'+
+      '<button class="chip '+(tab==='open'?'on':'')+'" data-jtab="open">📥 طلبات مفتوحة</button>'+
+      '<button class="chip '+(tab==='mine'?'on':'')+'" data-jtab="mine">📄 طلباتي</button>'+
+      '<button class="chip '+(tab==='work'?'on':'')+'" data-jtab="work">🛠 شغلي كمبرمج</button>'+
+    '</div>'+
+    '<div class="hint" id="jb_hint"></div>'+
+    '<div id="jb_list"><div class="hint">بنحمّل…</div></div>'+
+    '<a class="btn primary" style="margin-top:12px" href="#/request">➕ اطلب تطبيق جديد</a></div>';
+  var hints = {
+    open:'كل الطلبات المفتوحة اللي مستنية مبرمج. لو شفت طلب تقدر تشتغل عليه، افتحه وابعت عرضك.',
+    mine:'طلباتك انت، وحالتها، والعروض اللي وصلتها.',
+    work:'الطلبات اللي اتقبلت عليها كمبرمج.'
+  };
+  document.getElementById('jb_hint').textContent = hints[tab];
+  var tabs = document.getElementById('jb_tabs');
+  tabs.onclick = function(e){
+    var t = e.target.getAttribute && e.target.getAttribute('data-jtab');
+    if (!t) return;
+    try { history.replaceState(null, '', '#/jobs?tab=' + t); } catch(err){ location.hash = '#/jobs?tab=' + t; }
+    renderJobs();
+  };
+  listJobs(function(all){
+    var box = document.getElementById('jb_list'); if (!box) return;
+    var list = all.filter(function(j){ return !j.hidden; });
+    if (tab === 'open') list = list.filter(function(j){ return (j.status||'open') === 'open'; });
+    else if (tab === 'mine'){ if (!s){ box.innerHTML = '<div class="hint">سجّل دخول عشان تشوف طلباتك.</div>'; return; } list = list.filter(function(j){ return j.ownerId === s.uid; }); }
+    else { if (!s){ box.innerHTML = '<div class="hint">سجّل دخول عشان تشوف شغلك.</div>'; return; } list = list.filter(function(j){ return j.assignedDevId === s.uid; }); }
+    if (!list.length){ box.innerHTML = '<div class="hint">'+(tab==='open'?'مفيش طلبات مفتوحة دلوقتي — كن أول واحد يطلب.':'مفيش حاجة هنا لسه.')+'</div>'; return; }
+    box.innerHTML = list.map(function(j){
+      return '<a class="devrow" href="#/job/'+esc(j.id)+'"><div style="flex:1;min-width:0">'+
+        '<b style="font-size:13.5px">'+esc(j.title)+'</b>'+
+        '<div class="hint">'+esc(jobPlatLabel(j.platform))+' • '+esc(JOB_STATUS[j.status]||j.status||'')+' • '+esc(String(j.createdAt||'').slice(0,10))+'</div>'+
+        '<div class="hint">'+esc(String(j.idea||'').slice(0,110))+'</div></div><span class="go">›</span></a>';
+    }).join('');
+  });
+}
+
+function renderJob(jobId){
+  var v = document.getElementById('view');
+  var s = session();
+  v.innerHTML = '<div class="panel"><div class="hint">بنحمّل الطلب…</div></div>';
+  getJob(jobId, function(err, job){
+    if (err){ v.innerHTML = '<div class="panel"><h4>الطلب مش موجود</h4><p>'+esc(err)+'</p><a class="btn ghost" href="#/jobs">كل الطلبات</a></div>'; return; }
+    var isOwner = !!s && s.uid === job.ownerId;
+    var isDev = !!s && s.uid === job.assignedDevId;
+    var needs = [];
+    if (job.needAuth) needs.push('تسجيل دخول');
+    if (job.needDb) needs.push('قاعدة بيانات');
+    if (job.needAdmin) needs.push('لوحة إدارة');
+    if (job.needNotif) needs.push('إشعارات');
+    if (job.needAds) needs.push('إعلانات');
+    var html = '<div class="panel"><h4>'+esc(job.title)+'</h4>'+
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">'+jobStatusChip(job.status)+
+        '<span class="tag">'+esc(jobPlatLabel(job.platform))+'</span>'+
+        '<span class="tag">صاحب الطلب: '+esc(job.ownerName||'')+'</span>'+
+        (job.assignedDevName?'<span class="tag">المبرمج: '+esc(job.assignedDevName)+'</span>':'')+
+      '</div>'+
+      '<div class="hint" style="white-space:pre-wrap;margin-bottom:8px">'+esc(job.idea)+'</div>'+
+      (job.goal?'<div class="field"><label>الهدف ولمين</label><div class="hint">'+esc(job.goal)+'</div></div>':'')+
+      (job.features?'<div class="field"><label>المميزات</label><div class="hint" style="white-space:pre-wrap">'+esc(job.features)+'</div></div>':'')+
+      (needs.length?'<div class="field"><label>محتاج</label><div class="hint">'+esc(needs.join(' • '))+'</div></div>':'')+
+      (job.budget?'<div class="field"><label>ميزانية تقديرية (للعلم)</label><div class="hint">'+esc(job.budget)+'</div></div>':'')+
+      (job.timeline?'<div class="field"><label>الوقت المتوقع</label><div class="hint">'+esc(job.timeline)+'</div></div>':'')+
+      (job.files?'<div class="field"><label>ملفات وروابط</label><div class="hint" style="direction:ltr;text-align:left;white-space:pre-wrap">'+esc(job.files)+'</div></div>':'')+
+      '<div class="msg warn" style="display:block;margin-top:10px">المتجر مش بيتعامل في الفلوس ومبيدّيش أي ضمان مالي. التواصل والمتابعة جوه المتجر بس.</div>'+
+      '</div>';
+
+    /* العروض */
+    html += '<div class="panel"><h4>العروض</h4><div class="msg" id="of_m"></div><div id="of_list"><div class="hint">بنحمّل…</div></div>'+
+      (s && !isOwner && (job.status||'open')==='open' ? '<div class="field" style="margin-top:10px"><label>عرضك (اختياري)</label><input id="of_msg" type="text" placeholder="اكتب سطر عن خبرتك والوقت اللي محتاجه"></div><button class="btn primary" id="of_send">ابعت عرضي</button>' : '')+
+      '</div>';
+
+    /* الحالة والتسليم */
+    html += '<div class="panel"><h4>متابعة الشغل</h4><div class="msg" id="up_m"></div><div id="up_list"><div class="hint">بنحمّل…</div></div>';
+    if (isDev && (job.status==='assigned'||job.status==='in_progress')){
+      html += '<div class="field" style="margin-top:10px"><label>تحديث للمالك</label><input id="up_note" type="text" placeholder="مثال: خلصت شاشة التسجيل"></div>'+
+        '<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="mini" id="up_start">بدأت الشغل</button><button class="mini" id="up_note_btn">أضف تحديث</button><button class="mini ok" id="up_deliver">سلّم النسخة</button></div>';
+    }
+    if (isOwner && job.status==='delivered'){
+      html += '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px"><button class="mini ok" id="up_accept">استلمت — خلص</button><button class="mini" id="up_fix">محتاج تعديلات</button></div>';
+    }
+    html += '</div>';
+
+    /* المحادثة */
+    if (s){
+      html += '<div class="panel"><h4>المحادثة</h4><div class="msg" id="ms_m"></div><div id="ms_list"><div class="hint">بنحمّل…</div></div>'+
+        '<div class="field" style="margin-top:10px"><label>رسالتك</label><input id="ms_txt" type="text" placeholder="اكتب رسالة"></div>'+
+        '<button class="btn ghost small" id="ms_send">إرسال</button></div>';
+    } else {
+      html += '<div class="panel"><h4>المحادثة</h4><div class="hint">سجّل دخول عشان تشارك في المحادثة.</div><a class="btn ghost" href="#/login">دخول</a></div>';
+    }
+
+    /* التقييم */
+    if (isOwner && job.status==='completed'){
+      html += '<div class="panel"><h4>قيّم المبرمج</h4><div class="msg" id="rv_m"></div>'+
+        '<div class="field"><label>النجوم</label><select id="rv_stars"><option value="5">★★★★★</option><option value="4">★★★★</option><option value="3">★★★</option><option value="2">★★</option><option value="1">★</option></select></div>'+
+        '<div class="field"><label>تعليق</label><input id="rv_txt" type="text" placeholder="اختياري"></div>'+
+        '<button class="btn ghost small" id="rv_send">حفظ التقييم</button></div>';
+    }
+
+    v.innerHTML = html;
+    translateDom(v);
+
+    /* العروض */
+    function drawOffers(){
+      listOffers(jobId, function(offers){
+        var box = document.getElementById('of_list'); if (!box) return;
+        if (!offers.length){ box.innerHTML = '<div class="hint">مفيش عروض لسه.</div>'; return; }
+        box.innerHTML = offers.map(function(o){
+          return '<div class="devrow"><div style="flex:1;min-width:0"><b style="font-size:13px">'+esc(o.devName||'مبرمج')+'</b>'+
+            (o.message?'<div class="hint">'+esc(o.message)+'</div>':'')+
+            '<div class="hint">'+esc(String(o.createdAt||'').slice(0,10))+'</div></div>'+
+            (isOwner && (job.status||'open')==='open' ? '<button class="mini ok" data-accept="'+esc(o.devId)+'" data-name="'+esc(o.devName||'')+'">اقبل</button>' : '')+
+            '</div>';
+        }).join('');
+        box.onclick = function(e){
+          var t = e.target; var dv = t.getAttribute && t.getAttribute('data-accept');
+          if (!dv) return;
+          t.disabled = true;
+          acceptOffer(jobId, dv, t.getAttribute('data-name'), function(err){
+            if (err){ showMsg('of_m', err, 'err'); t.disabled = false; return; }
+            toast('اتعيّن المبرمج ✅'); renderJob(jobId);
+          });
+        };
+      });
+    }
+    drawOffers();
+    var ofs = document.getElementById('of_send');
+    if (ofs) ofs.onclick = function(){
+      ofs.disabled = true;
+      addOffer(jobId, (document.getElementById('of_msg').value||'').trim(), function(err){
+        ofs.disabled = false;
+        if (err){ showMsg('of_m', err, 'err'); return; }
+        showMsg('of_m','وصل عرضك لصاحب الطلب ✅','ok'); drawOffers();
+      });
+    };
+
+    /* التحديثات */
+    function drawUpdates(){
+      listJobUpdates(jobId, function(ups){
+        var box = document.getElementById('up_list'); if (!box) return;
+        if (!ups.length){ box.innerHTML = '<div class="hint">مفيش تحديثات لسه.</div>'; return; }
+        box.innerHTML = ups.map(function(u){
+          return '<div class="devrow"><div style="flex:1;min-width:0"><b style="font-size:12.5px">'+esc(u.fromName||'')+'</b>'+
+            (u.status?' <span class="tag">'+esc(JOB_STATUS[u.status]||u.status)+'</span>':'')+
+            (u.note?'<div class="hint">'+esc(u.note)+'</div>':'')+
+            '<div class="hint">'+esc(String(u.createdAt||'').slice(0,19).replace('T',' '))+'</div></div></div>';
+        }).join('');
+      });
+    }
+    drawUpdates();
+    var ub = document.getElementById('up_start');
+    if (ub) ub.onclick = function(){ addJobUpdate(jobId,'in_progress','بدأت الشغل',function(err){ if (err){ showMsg('up_m',err,'err'); return; } patchJob(jobId,{status:'in_progress',updatedAt:new Date().toISOString()},function(){ renderJob(jobId); }); }); };
+    var un = document.getElementById('up_note_btn');
+    if (un) un.onclick = function(){
+      var n = (document.getElementById('up_note').value||'').trim();
+      if (!n){ showMsg('up_m','اكتب التحديث الأول','err'); return; }
+      addJobUpdate(jobId,'',n,function(err){ if (err){ showMsg('up_m',err,'err'); return; } document.getElementById('up_note').value=''; drawUpdates(); });
+    };
+    var ud = document.getElementById('up_deliver');
+    if (ud) ud.onclick = function(){
+      addJobUpdate(jobId,'delivered','تسليم النسخة',function(err){
+        if (err){ showMsg('up_m',err,'err'); return; }
+        patchJob(jobId,{status:'delivered',updatedAt:new Date().toISOString()},function(e2){
+          if (e2){ showMsg('up_m',e2,'err'); return; }
+          if (job.ownerId) createNotification({userId:job.ownerId, type:'job', title:'تسليم على طلبك', body:'المبرمج سلّم «'+(job.title||'')+'» — راجعها واستلم', ref:jobId, createdAt:new Date().toISOString()});
+          toast('اتسلّم'); renderJob(jobId);
+        });
+      });
+    };
+    var ua = document.getElementById('up_accept');
+    if (ua) ua.onclick = function(){
+      addJobUpdate(jobId,'completed','صاحب الطلب استلم',function(err){
+        if (err){ showMsg('up_m',err,'err'); return; }
+        patchJob(jobId,{status:'completed',updatedAt:new Date().toISOString()},function(e2){
+          if (e2){ showMsg('up_m',e2,'err'); return; }
+          if (job.assignedDevId) createNotification({userId:job.assignedDevId, type:'job', title:'اتقفل المشروع', body:'صاحب الطلب استلم «'+(job.title||'')+'»', ref:jobId, createdAt:new Date().toISOString()});
+          toast('تم الاستلام ✅'); renderJob(jobId);
+        });
+      });
+    };
+    var uf = document.getElementById('up_fix');
+    if (uf) uf.onclick = function(){
+      addJobUpdate(jobId,'in_progress','صاحب الطلب طلب تعديلات',function(err){
+        if (err){ showMsg('up_m',err,'err'); return; }
+        patchJob(jobId,{status:'in_progress',updatedAt:new Date().toISOString()},function(e2){
+          if (e2){ showMsg('up_m',e2,'err'); return; }
+          if (job.assignedDevId) createNotification({userId:job.assignedDevId, type:'job', title:'تعديلات مطلوبة', body:'صاحب الطلب طلب تعديلات على «'+(job.title||'')+'»', ref:jobId, createdAt:new Date().toISOString()});
+          toast('اتبعت'); renderJob(jobId);
+        });
+      });
+    };
+
+    /* المحادثة */
+    if (s){
+      function drawMsgs(){
+        listJobMsgs(jobId, function(msgs){
+          var box = document.getElementById('ms_list'); if (!box) return;
+          if (!msgs.length){ box.innerHTML = '<div class="hint">مفيش رسايل لسه.</div>'; return; }
+          box.innerHTML = msgs.map(function(m){
+            var mine = m.fromId === s.uid;
+            return '<div style="margin:6px 0;text-align:'+(mine?'left':'right')+'">'+
+              '<div class="msg '+(mine?'ok':'')+'" style="display:inline-block;max-width:85%;text-align:right"><b style="font-size:11px;opacity:.8">'+esc(m.fromName||'')+'</b><br>'+esc(m.text)+'</div></div>';
+          }).join('');
+        });
+      }
+      drawMsgs();
+      var ms = document.getElementById('ms_send');
+      if (ms) ms.onclick = function(){
+        var t = (document.getElementById('ms_txt').value||'').trim();
+        if (!t){ showMsg('ms_m','اكتب رسالة','err'); return; }
+        ms.disabled = true;
+        addJobMsg(jobId, t, function(err){
+          ms.disabled = false;
+          if (err){ showMsg('ms_m',err,'err'); return; }
+          document.getElementById('ms_txt').value=''; drawMsgs();
+        });
+      };
+    }
+
+    /* التقييم */
+    var rv = document.getElementById('rv_send');
+    if (rv) rv.onclick = function(){
+      rv.disabled = true;
+      addJobReview(jobId, job.assignedDevId||'', document.getElementById('rv_stars').value, (document.getElementById('rv_txt').value||'').trim(), function(err){
+        rv.disabled = false;
+        if (err){ showMsg('rv_m',err,'err'); return; }
+        showMsg('rv_m','اتحفظ التقييم ✅','ok');
+      });
+    };
+  });
+}
+
 function route(){
   var h = location.hash || '#/';
   var m = h.match(/^#\/app\/([^\/]+)/);
@@ -3716,6 +4178,9 @@ function route(){
   else if (/^#\/myapps/.test(h)) renderMyApps();
   else if (/^#\/compare/.test(h)) renderCompare();
   else if (/^#\/community/.test(h)) renderCommunity();
+  else if (/^#\/request/.test(h)) renderRequest();
+  else if (/^#\/job\//.test(h)) renderJob(decodeURIComponent(h.replace(/^#\/job\//,'').split('?')[0]));
+  else if (/^#\/jobs/.test(h)) renderJobs();
   else if (/^#\/rewards/.test(h)) renderRewards();
   else if (/^#\/stats/.test(h)) renderStats();
   else if (/^#\/support/.test(h)) renderSupport();
