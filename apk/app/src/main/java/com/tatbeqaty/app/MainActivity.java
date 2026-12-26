@@ -128,7 +128,17 @@ public class MainActivity extends Activity {
             }
         });
 
-        web.loadUrl(HOME);
+        String homeUrl = HOME;
+        try {
+            android.content.SharedPreferences sp = getSharedPreferences("tbq", MODE_PRIVATE);
+            String did = sp.getString("did", null);
+            if (did == null || did.length() < 8) {
+                did = java.util.UUID.randomUUID().toString();
+                sp.edit().putString("did", did).apply();
+            }
+            homeUrl = HOME + "?inst=1&did=" + did;
+        } catch (Exception ignored) { }
+        web.loadUrl(homeUrl);
     }
 
     private void scheduleNotifications() {
