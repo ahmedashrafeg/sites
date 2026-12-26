@@ -3104,6 +3104,8 @@ function injectAdSlot(el, code){
   if (!el) return;
   if (!code || !code.replace(/\s/g,'')){ el.className = 'adslot'; el.innerHTML = ''; return; }
   el.className = 'adslot on';
+  el.style.display = '';
+  el.removeAttribute('data-unfilled');
   el.innerHTML = '<div class="adinner"></div>';
   var box = el.firstChild;
   var tmp = document.createElement('div');
@@ -3137,7 +3139,12 @@ function watchAdFill(el){
       if (ins[i].offsetHeight > 10) filled = true;
     }
     if (filled){ clearInterval(iv); el.className = 'adslot on'; return; }
-    if (unfilled || tries > 10){ clearInterval(iv); el.className = 'adslot'; el.innerHTML = ''; }
+    if (unfilled || tries > 10){
+      clearInterval(iv);
+      el.className = 'adslot';
+      el.style.display = 'none';
+      el.setAttribute('data-unfilled','1');
+    }
   }, 500);
 }
 function mountAds(){
