@@ -1938,6 +1938,7 @@ function mountEarningsAdmin(){
       '<div id="rvList" style="margin-top:12px"></div></div>'+
     '<div class="panel"><h4>طلبات السحب</h4><div id="wdList"><div class="hint">بنحمّل…</div></div></div>'+
     '<div class="panel"><h4>كشف التلاعب في التحميلات</h4><div id="fraudBox"><div class="hint">بنحمّل…</div></div></div>'+
+    '<div class="panel"><h4>دعوات متحققة — منح نقاط</h4><div id="invAdmin"><div class="hint">بنحمّل…</div></div></div>'+
     '<div class="panel"><h4>سجل العمليات (Audit log)</h4><div id="auditBox"><div class="hint">بنحمّل…</div></div></div>'+
     '<div class="panel"><h4>إعدادات الأرباح</h4>'+
       '<div class="field"><label>نصيب المطور %</label><input id="ecShare" type="text" inputmode="numeric" style="direction:ltr"></div>'+
@@ -2033,6 +2034,44 @@ function mountEarningsAdmin(){
     });
   }
   refreshWithdrawals();
+
+  (function refreshInvitesAdmin(){
+    var s = session(); if (!s || !isAdminUser()) return;
+    var q = {structuredQuery:{from:[{collectionId:'invites'}], where:{fieldFilter:{field:{fieldPath:'status'}, op:'EQUAL', value:{stringValue:'verified'}}}, limit:50}};
+    xhr('POST', FS+':runQuery?key='+FB.apiKey, q, s.token, function(st, d){
+      var box = document.getElementById('invAdmin'); if (!box) return;
+      if (st !== 200 || !d){ box.innerHTML = '<div class="hint">مش قادر أقرأ الدعوات.</div>'; return; }
+      var rows = [];
+      for (var i=0;i<d.length;i++){ if (d[i].document) rows.push(docToObj(d[i].document)); }
+      if (!rows.length){ box.innerHTML = '<div class="hint">مفيش دعوات متحققة لسه.</div>'; return; }
+      box.innerHTML = rows.map(function(r){
+        var gid = String(r.inviterId||'') + '_invite_' + String(r.inviteeId||'');
+        return '<div class="devrow" style="align-items:flex-start"><div style="flex:1;min-width:0">'+
+          '<b style="font-size:12.5px">داعي: '+esc(String(r.inviterId||'').slice(0,10))+'…</b>'+
+          '<div style="font-size:11.5px;color:var(--dim2)">مدعو: '+esc(String(r.inviteeId||'').slice(0,10))+'… • '+esc(String(r.verifiedAt||r.createdAt||'').slice(0,10))+'</div></div>'+
+          '<button class="mini" data-grant="'+esc(gid)+'" data-inviter="'+esc(String(r.inviterId||''))+'">منح 15 نقطة</button></div>';
+      }).join('');
+      box.onclick = function(e){
+        var b = e.target.closest ? e.target.closest('[data-grant]') : null; if (!b) return;
+        var gid = b.getAttribute('data-grant'), inviter = b.getAttribute('data-inviter');
+        b.disabled = true;
+        var body = {fields:fsFields({userId:inviter, action:'invite', targetId:gid, points:15, day:pointsTodayKey(), createdAt:new Date().toISOString()})};
+        xhr('PATCH', FS+'/points_ledger/'+encodeURIComponent(gid)+'?key='+FB.apiKey, body, s.token, function(gst){
+          if (gst !== 200){ toast(gst===403 ? 'النقاط اتمنحت قبل كده' : 'المنح فشل'); b.disabled = false; return; }
+          logAudit('points.invite.grant', gid, '15');
+          // نحدّث ترتيب الداعي من الـledger الحقيقي
+          var q2 = {structuredQuery:{from:[{collectionId:'points_ledger'}], where:{fieldFilter:{field:{fieldPath:'userId'}, op:'EQUAL', value:{stringValue:inviter}}}, limit:300}};
+          xhr('POST', FS+':runQuery?key='+FB.apiKey, q2, s.token, function(st2, d2){
+            var total = 0;
+            if (st2 === 200 && d2){ for (var i=0;i<d2.length;i++){ if (d2[i].document){ var o = docToObj(d2[i].document); total += Number(o.points||0); } } }
+            var rb = {fields:fsFields({userId:inviter, name:'', points:total, updatedAt:new Date().toISOString()})};
+            xhr('PATCH', FS+'/ranks/'+encodeURIComponent(inviter)+'?key='+FB.apiKey, rb, s.token, function(){});
+          });
+          toast('اتمنحت 15 نقطة للداعي');
+        });
+      };
+    });
+  })();
 
   (function refreshAudit(){
     listAudit(function(rows){
