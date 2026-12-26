@@ -84,6 +84,10 @@ header.top{position:sticky;top:0;z-index:40;background:rgba(10,15,29,.86);backdr
 .hero h2 b{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
 .hero p{margin:0 auto;color:var(--dim);font-size:14px;max-width:520px}
 .cta-big{display:flex;flex-direction:column;align-items:center;gap:8px;margin:18px 0 8px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin:4px 0 10px}
+.stat{background:rgba(255,255,255,.045);border:1px solid var(--line);border-radius:12px;padding:10px 6px;text-align:center}
+.stat b{display:block;font-size:20px;font-weight:900;line-height:1.2}
+.stat span{display:block;font-size:11px;color:var(--muted,#9aa4bf);margin-top:3px}
 .belln{display:inline-block;min-width:16px;height:16px;line-height:16px;border-radius:8px;background:#ef4444;color:#fff;font-size:10.5px;font-weight:900;margin-inline-start:3px;padding:0 4px;text-align:center}
 .apkdl{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;max-width:420px;margin:0 auto 14px;padding:16px 22px;border-radius:15px;font-weight:900;font-size:16.5px;color:#fff;text-decoration:none;background:linear-gradient(135deg,#16a34a,#0d9488);box-shadow:0 10px 26px rgba(13,148,136,.35)}
 .apkdl:active{transform:scale(.99)}
@@ -692,7 +696,9 @@ function submitReview(appId, rating, comment, cb){
 function stars(n){ var out=''; for (var i=1;i<=5;i++){ out += (i<=n ? '★' : '☆'); } return out; }
 
 /* ---------- الصفحات ---------- */
-var state = {q:'', cat:'all', apps:null, loading:true, sort:'new'};
+var state = {q:'', cat:'all', apps:null, loading:true, sort:'new',
+  country:(function(){ try{ return localStorage.getItem('tbq.country')||''; }catch(e){ return ''; } })(),
+  lang:(function(){ try{ return localStorage.getItem('tbq.lang')||''; }catch(e){ return ''; } })()};
 
 function iconHTML(app){
   if (app.iconUrl) return '<img class="ic" src="'+esc(app.iconUrl)+'" alt="" loading="lazy">';
@@ -705,6 +711,8 @@ function renderHome(){
   var apps = state.apps || [];
   var q = norm(state.q);
   var list = apps.filter(function(a){ return state.cat==='all' || a.category===state.cat; });
+  if (state.country) list = list.filter(function(a){ return String(a.country||'') === state.country; });
+  if (state.lang) list = list.filter(function(a){ return String(a.languages||'').toLowerCase().indexOf(state.lang.toLowerCase()) >= 0; });
   if (q){
     list = list.filter(function(a){
       var hay = norm((a.name||'')+' '+(a.tagline||'')+' '+(a.description||'')+' '+(a.developerName||'')+' '+(CATNAME[a.category]||''));
@@ -735,6 +743,15 @@ function renderHome(){
     '<button class="chip '+(state.sort==='new'?'on':'')+'" data-sort="new">🆕 الأحدث</button>'+
     '<button class="chip '+(state.sort==='dl'?'on':'')+'" data-sort="dl">⬇ الأكثر تحميلًا</button>'+
     '<button class="chip '+(state.sort==='rate'?'on':'')+'" data-sort="rate">⭐ الأعلى تقييمًا</button>'+
+  '</div>'+
+  '<div class="row2" style="margin:2px 0 10px">'+
+    '<div class="field" style="margin:0"><label>الدولة</label><select id="flt_country">'+
+      '<option value="">كل الدول</option>'+
+      COUNTRIES.filter(function(c){ return c[0]; }).map(function(c){ return '<option value="'+c[0]+'"'+(state.country===c[0]?' selected':'')+'>'+esc(c[1])+'</option>'; }).join('')+
+    '</select></div>'+
+    '<div class="field" style="margin:0"><label>اللغة</label><select id="flt_lang">'+
+      ['','العربية','الإنجليزية','الفرنسية'].map(function(l){ return '<option value="'+esc(l)+'"'+(state.lang===l?' selected':'')+'>'+(l?esc(l):'كل اللغات')+'</option>'; }).join('')+
+    '</select></div>'+
   '</div>';
 
   if (state.loading){
@@ -783,6 +800,12 @@ function renderHome(){
       var aiApps = list.filter(function(a){ return a.category==='ai'; });
       var eduApps = list.filter(function(a){ return a.category==='education'; });
       var prodApps = list.filter(function(a){ return a.category==='productivity'; });
+      if (state.country){
+        var inC = list.filter(function(a){ return String(a.country||'') === state.country; });
+        var cName = (COUNTRIES.filter(function(c){ return c[0]===state.country; })[0]||[])[1] || state.country;
+        html += sect('🆕 جديد في '+esc(cName), inC.slice().sort(function(a,b){ return String(b.createdAt||'').localeCompare(String(a.createdAt||'')); }).slice(0,4), '');
+        html += sect('⭐ مميز في '+esc(cName), inC.filter(function(a){ return a.featured || a.verified; }).slice(0,4), '');
+      }
       html += sect('🇪🇬 تطبيقات مصرية وعربية', arab.slice(0,4), '');
       html += sect('👤 مطوّرين مستقلين', indie.slice(0,4), '');
       html += sect('🪶 خفيفة على الأجهزة الضعيفة', light.slice(0,4), 'حجمها ١٥ ميجا أو أقل');
@@ -861,6 +884,10 @@ function renderHome(){
 
   var inp = document.getElementById('q');
   inp.oninput = function(e){ state.q = e.target.value; clearTimeout(renderHome._t); renderHome._t = setTimeout(function(){ var p = inp.selectionStart; renderHome(); var n = document.getElementById('q'); n.focus(); n.setSelectionRange(p,p); }, 200); };
+  var fc = document.getElementById('flt_country');
+  if (fc) fc.onchange = function(){ state.country = fc.value; try{ localStorage.setItem('tbq.country', state.country); }catch(e){} renderHome(); };
+  var fl = document.getElementById('flt_lang');
+  if (fl) fl.onchange = function(){ state.lang = fl.value; try{ localStorage.setItem('tbq.lang', state.lang); }catch(e){} renderHome(); };
   document.getElementById('chips').onclick = function(e){
     var b = e.target.closest ? e.target.closest('[data-cat]') : null;
     if (!b) return; state.cat = b.getAttribute('data-cat'); renderHome();
@@ -3097,6 +3124,71 @@ function renderAdmin(){
     '<div class="panel"><h4>المستخدمين</h4><div id="usrs"><div class="hint">بنحمّل…</div></div></div>'+
     '<div class="panel"><h4>التصنيفات</h4><div id="cats2"><div class="hint">بنحمّل…</div></div></div>';
 
+  // ===== لوحة الإدارة المركزية: تبويبات + أرقام حقيقية =====
+  var ATABS = [['dash','📊 اللوحة'],['review','📥 المراجعة'],['apps','📱 التطبيقات'],['community','👥 المجتمع'],['tickets','🎫 التذاكر'],['notify','🔔 الإشعارات'],['ads','📣 الإعلانات'],['settings','⚙️ الإعدادات']];
+  var AMAP = ['review','apps','community','apps','notify','settings','ads','ads','tickets','settings','community','community','community'];
+  var dash = document.createElement('div');
+  dash.className = 'panel';
+  dash.innerHTML = '<h4>لوحة القيادة</h4><div class="hint" style="margin-bottom:8px">أرقام حقيقية من قاعدة البيانات، مش تقديرات.</div><div id="dashGrid" class="stats"></div><div class="msg" id="dashMsg"></div>';
+  v.insertBefore(dash, v.firstChild);
+  var aps = v.querySelectorAll('.panel');
+  for (var ai=0; ai<aps.length; ai++){
+    if (aps[ai] === dash) continue;
+    aps[ai].setAttribute('data-atab', AMAP[ai-1] || 'review');
+  }
+  var abar = document.createElement('div');
+  abar.className = 'chips';
+  abar.style.marginBottom = '12px';
+  abar.innerHTML = ATABS.map(function(t){ return '<button class="chip" data-atab="'+t[0]+'">'+t[1]+'</button>'; }).join('');
+  v.insertBefore(abar, dash);
+  function showATab(id){
+    try { localStorage.setItem('tbq.atab', id); } catch(e){}
+    var els = v.querySelectorAll('.panel[data-atab]');
+    for (var i=0;i<els.length;i++) els[i].style.display = (els[i].getAttribute('data-atab')===id) ? '' : 'none';
+    var bs = abar.querySelectorAll('button');
+    for (var j=0;j<bs.length;j++) bs[j].className = 'chip' + (bs[j].getAttribute('data-atab')===id ? ' on' : '');
+  }
+  abar.onclick = function(e){ var t = e.target.getAttribute('data-atab'); if (t) showATab(t); };
+  var startTab = 'dash';
+  try { var savedTab = localStorage.getItem('tbq.atab'); for (var ti=0; ti<ATABS.length; ti++){ if (ATABS[ti][0]===savedTab) startTab = savedTab; } } catch(e){}
+  showATab(startTab);
+
+  function fsCount(coll, field, val, cb){
+    var sq = {from:[{collectionId:coll}], count:{}};
+    if (field) sq.where = {fieldFilter:{field:{fieldPath:field}, op:'EQUAL', value:{stringValue:val}}};
+    xhr('POST', FS+':runQuery?key='+FB.apiKey, {structuredQuery:sq}, session().token, function(st, d){
+      var n = null;
+      if (st === 200 && d && d.length){ for (var i=0;i<d.length;i++){ if (d[i].documentCount != null) n = parseInt(d[i].documentCount, 10) || 0; } }
+      cb(n);
+    });
+  }
+  var DASH_DEFS = [
+    ['dashPublished','apps','status','published','📱 تطبيقات منشورة'],
+    ['dashPending','apps','status','pending','📥 قيد المراجعة'],
+    ['dashUsers','profiles',null,null,'👥 مستخدمين'],
+    ['dashDevs','devs',null,null,'🧑‍💻 مطورين'],
+    ['dashTickets','tickets','status','open','🎫 تذاكر مفتوحة'],
+    ['dashReports','reports','status','open','🚩 بلاغات مفتوحة'],
+    ['dashDownloads','downloads',null,null,'⬇ عمليات تحميل'],
+    ['dashInstalls','installs',null,null,'📲 تثبيت التطبيق']
+  ];
+  var dg = document.getElementById('dashGrid');
+  if (dg){
+    dg.innerHTML = DASH_DEFS.map(function(d){ return '<div class="stat"><b id="'+d[0]+'">…</b><span>'+d[4]+'</span></div>'; }).join('');
+    var failed = [];
+    DASH_DEFS.forEach(function(d){
+      fsCount(d[1], d[2], d[3], function(n){
+        var el = document.getElementById(d[0]);
+        if (!el) return;
+        if (n === null){ el.textContent = '—'; failed.push(d[4]); }
+        else el.textContent = String(n);
+        if (failed.length && failed.length === DASH_DEFS.length){
+          showMsg('dashMsg','مقدرتش أقرأ الأرقام ('+(session()&&session().token?'صلاحية':'مش مسجل دخول')+'). جرّب تحديث الصفحة.','err');
+        }
+      });
+    });
+  }
+
   function bind(box){
     if (!box) return;
     box.onclick = function(e){
@@ -3191,7 +3283,7 @@ function renderAdmin(){
           '<div class="hint" style="white-space:pre-wrap;margin:4px 0">'+esc(t.body||'')+'</div>'+
           (t.images ? '<div class="hint" style="direction:ltr;text-align:left">'+esc(t.images).replace(/\n/g,'<br>')+'</div>' : '')+
           (t.reply ? '<div class="msg ok" style="display:block;margin:6px 0"><b>الرد:</b> '+esc(t.reply)+'</div>' : '')+
-          '<div class="field" style="margin-top:6px"><input id="tkr_'+esc(t.__id)+'" type="text" placeholder="اكتب رد (هيوصل للمستخدم كإشعار)" value="'+esc(t.reply||'')+'"></div>'+
+          '<div class="field" style="margin-top:6px"><input id="tkr_'+esc(t.__id)+'" type="text" placeholder="اكتب رد (هيوصل للمستخدم كإشعار)" value=""></div>'+
           '<div style="display:flex;gap:6px;flex-wrap:wrap">'+
             '<button class="mini" data-tkr="'+esc(t.__id)+'">💬 إرسال الرد</button>'+
             '<button class="mini" data-tkst="'+esc(t.__id)+'" data-st="in_review">قيد المراجعة</button>'+
