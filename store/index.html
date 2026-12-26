@@ -114,6 +114,11 @@ header.top{position:sticky;top:0;z-index:40;background:rgba(10,15,29,.86);backdr
 .card .nm{font-weight:800;font-size:14px;line-height:1.35}
 .card .ds{font-size:11.5px;color:var(--dim2);line-height:1.55;min-height:34px}
 .tag{font-size:10.5px;font-weight:800;padding:3px 9px;border-radius:8px;background:#1d2843;color:var(--dim);border:1px solid #293656;white-space:nowrap;display:inline-block}
+.adslot{display:none;margin:16px auto;max-width:980px;padding:0 12px;box-sizing:border-box}
+.adslot.on{display:block}
+.adslot .adinner{min-height:90px;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:14px}
+@media(max-width:520px){.adslot .adinner{min-height:100px}}
+.adslot .adinner ins,.adslot .adinner iframe{max-width:100%!important}
 .tile{display:grid;place-items:center;font-size:22px;color:#fff;background:var(--grad)}
 .empty{text-align:center;padding:38px 18px;color:var(--dim2);background:var(--card);border:1px dashed #2b3a5c;border-radius:20px}
 .empty .big{font-size:38px;margin-bottom:6px}
@@ -184,7 +189,9 @@ footer a{color:var(--dim);font-weight:700}
   </div>
 </header>
 
+<div class="adslot" id="adTop"></div>
 <main id="view" class="wrap"></main>
+<div class="adslot" id="adBottom"></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -1769,7 +1776,7 @@ function loadEconomy(cb){
 function saveEconomy(share, threshold, cb){
   var s=session(); if (!s || !isAdminUser()){ cb(false); return; }
   var body={fields:fsFields({sharePct:Number(share), threshold:Number(threshold), updatedAt:new Date().toISOString()})};
-  xhr('PATCH', FS+'/meta/economy?key='+FB.apiKey, body, s.token, function(st){ if (st===200) logAudit('economy.update', 'meta/economy', 'share='+share+' threshold='+threshold); cb(st===200); });
+  xhr('PATCH', FS+'/meta/economy?key='+FB.apiKey+'&updateMask.fieldPaths=sharePct&updateMask.fieldPaths=threshold', body, s.token, function(st){ if (st===200) logAudit('economy.update', 'meta/economy', 'share='+share+' threshold='+threshold); cb(st===200); });
 }
 function queryColl(coll, where, cb){
   var s=session(); if (!s){ cb([]); return; }
@@ -2733,6 +2740,12 @@ function renderAdmin(){
       '<div class="field"><label>نص الإعلان</label><input id="ad_text" type="text"></div>'+
       '<div class="field"><label>اللينك</label><input id="ad_link" type="url" style="direction:ltr" placeholder="https://"></div>'+
       '<button class="btn ghost small" id="ad_add">إضافة إعلان</button></div>'+
+    '<div class="panel"><h4>أكواد الإعلانات (AdSense / Ad Manager)</h4>'+
+      '<div class="hint">سيبه فاضي = مفيش إعلان خالص، ومفيش أي مساحة بتتحجز. أول ما تحفظ كود، الإعلان بيظهر لوحده في مكانه.</div>'+
+      '<div class="field"><label>كود البانر العلوي (فوق المحتوى)</label><textarea id="adc_top" rows="3" style="direction:ltr;text-align:left"></textarea></div>'+
+      '<div class="field"><label>كود البانر السفلي (تحت المحتوى)</label><textarea id="adc_bottom" rows="3" style="direction:ltr;text-align:left"></textarea></div>'+
+      '<div class="field"><label>كود بانر صفحة التطبيق</label><textarea id="adc_app" rows="3" style="direction:ltr;text-align:left"></textarea></div>'+
+      '<button class="btn ghost small" id="adc_save">حفظ أكواد الإعلانات</button><div class="msg" id="adcm"></div></div>'+
     '<div class="panel"><h4>نسخة احتياطية</h4><p class="hint">تنزيل كل بيانات المتجر في ملف JSON واحد (تطبيقات، مستخدمين، بلاغات، إشعارات، تحميلات، تقييمات).</p>'+
       '<button class="btn ghost small" id="bk_btn">⬇ تنزيل نسخة احتياطية</button></div>'+
     '<div class="panel"><h4>البلاغات</h4><div id="reps"><div class="hint">بنحمّل…</div></div></div>'+
@@ -2830,7 +2843,7 @@ function renderAdmin(){
       }).join('');
       box.onclick = function(e){
         var t = e.target;
-        var save = function(list){ xhr('PATCH', FS + '/meta/ads?key=' + FB.apiKey, {fields:fsFields({items:list})}, session().token, function(st2){ toast(st2===200?'تم':'فشل'); drawAds(); }); };
+        var save = function(list){ xhr('PATCH', FS + '/meta/ads?key=' + FB.apiKey + '&updateMask.fieldPaths=items', {fields:fsFields({items:list})}, session().token, function(st2){ toast(st2===200?'تم':'فشل'); drawAds(); }); };
         if (t.getAttribute('data-adon') !== null && t.getAttribute('data-adon') !== undefined && t.getAttribute('data-adon') !== ''){
           var i1 = Number(t.getAttribute('data-adon')); var l1 = (window.__ADS||[]).slice(); l1[i1].active = !l1[i1].active; save(l1);
         } else if (t.getAttribute('data-adel') !== null && t.getAttribute('data-adel') !== ''){
@@ -2846,7 +2859,31 @@ function renderAdmin(){
     if (!ti){ showMsg('am','اكتب عنوان الإعلان','err'); return; }
     var items = (window.__ADS||[]).slice();
     items.push({title:ti, text:(document.getElementById('ad_text').value||'').trim(), link:(document.getElementById('ad_link').value||'').trim(), active:true});
-    xhr('PATCH', FS + '/meta/ads?key=' + FB.apiKey, {fields:fsFields({items:items})}, session().token, function(st){ if (st===200){ showMsg('am','اتضاف ✅','ok'); drawAds(); } else showMsg('am','فشل','err'); });
+    xhr('PATCH', FS + '/meta/ads?key=' + FB.apiKey + '&updateMask.fieldPaths=items', {fields:fsFields({items:items})}, session().token, function(st){ if (st===200){ showMsg('am','اتضاف ✅','ok'); drawAds(); } else showMsg('am','فشل','err'); });
+  };
+  loadAdCode(function(){
+    var t1=document.getElementById('adc_top'), t2=document.getElementById('adc_bottom'), t3=document.getElementById('adc_app');
+    if (t1) t1.value = AD_CODE.top || '';
+    if (t2) t2.value = AD_CODE.bottom || '';
+    if (t3) t3.value = AD_CODE.app || '';
+  });
+  var adcSave = document.getElementById('adc_save');
+  if (adcSave) adcSave.onclick = function(){
+    var v1=(document.getElementById('adc_top').value||'').trim();
+    var v2=(document.getElementById('adc_bottom').value||'').trim();
+    var v3=(document.getElementById('adc_app').value||'').trim();
+    var url = FS+'/meta/ads?key='+FB.apiKey+'&updateMask.fieldPaths=topCode&updateMask.fieldPaths=bottomCode&updateMask.fieldPaths=appCode';
+    xhr('PATCH', url, {fields:fsFields({topCode:v1, bottomCode:v2, appCode:v3})}, session().token, function(st){
+      if (st===200){
+        AD_CODE.top=v1; AD_CODE.bottom=v2; AD_CODE.app=v3; AD_LOADED=true;
+        logAudit('ads.code.update','meta/ads', (v1?'top ':'')+(v2?'bottom ':'')+(v3?'app ':'') || 'cleared');
+        showMsg('adcm','اتحفظ ✅ — الإعلان هيظهر في مكانه على طول','ok');
+        var t=document.getElementById('adTop'); if(t){ t.removeAttribute('data-done'); }
+        var b2=document.getElementById('adBottom'); if(b2){ b2.removeAttribute('data-done'); }
+        var a2=document.getElementById('adApp'); if(a2){ a2.removeAttribute('data-done'); }
+        mountAds();
+      } else showMsg('adcm','فشل الحفظ','err');
+    });
   };
   var bk = document.getElementById('bk_btn');
   if (bk) bk.onclick = backupJSON;
@@ -3042,6 +3079,56 @@ function refreshAuthSlot(){
 }
 
 /* ---------- التوجيه ---------- */
+/* ---------- أماكن الإعلانات (فاضية افتراضيًا) ---------- */
+var AD_CODE = {top:'', bottom:'', app:''};
+var AD_LOADED = false;
+function loadAdCode(cb){
+  xhr('GET', FS+'/meta/ads?key='+FB.apiKey, null, null, function(st, d){
+    if (st === 200 && d && d.fields){
+      var f = d.fields;
+      AD_CODE.top = (f.topCode && f.topCode.stringValue) || '';
+      AD_CODE.bottom = (f.bottomCode && f.bottomCode.stringValue) || '';
+      AD_CODE.app = (f.appCode && f.appCode.stringValue) || '';
+    }
+    AD_LOADED = true;
+    if (cb) cb();
+  });
+}
+function injectAdSlot(el, code){
+  if (!el) return;
+  if (!code || !code.replace(/\s/g,'')){ el.className = 'adslot'; el.innerHTML = ''; return; }
+  el.className = 'adslot on';
+  el.innerHTML = '<div class="adinner"></div>';
+  var box = el.firstChild;
+  var tmp = document.createElement('div');
+  tmp.innerHTML = code;
+  var i;
+  for (i = 0; i < tmp.childNodes.length; i++){
+    var n = tmp.childNodes[i];
+    if (n.nodeType === 1 && n.tagName === 'SCRIPT') continue;
+    box.appendChild(n.cloneNode(true));
+  }
+  var scripts = tmp.getElementsByTagName('script');
+  for (i = 0; i < scripts.length; i++){
+    var sc = document.createElement('script');
+    var at = scripts[i].attributes;
+    for (var j = 0; j < at.length; j++){ sc.setAttribute(at[j].name, at[j].value); }
+    sc.text = scripts[i].text || '';
+    box.appendChild(sc);
+  }
+}
+function mountAds(){
+  var top = document.getElementById('adTop');
+  if (top && !top.getAttribute('data-done')){ injectAdSlot(top, AD_CODE.top); top.setAttribute('data-done','1'); }
+  var bot = document.getElementById('adBottom');
+  if (bot && !bot.getAttribute('data-done')){ injectAdSlot(bot, AD_CODE.bottom); bot.setAttribute('data-done','1'); }
+  var appSlot = document.getElementById('adApp');
+  if (!appSlot && /^#\/app\//.test(location.hash || '')){
+    var v = document.getElementById('view');
+    if (v){ appSlot = document.createElement('div'); appSlot.id = 'adApp'; appSlot.className = 'adslot'; v.appendChild(appSlot); }
+  }
+  if (appSlot && !appSlot.getAttribute('data-done')){ injectAdSlot(appSlot, AD_CODE.app); appSlot.setAttribute('data-done','1'); }
+}
 function route(){
   var h = location.hash || '#/';
   var m = h.match(/^#\/app\/([^\/]+)/);
@@ -3072,6 +3159,7 @@ function route(){
   var lb = document.getElementById('langBtn');
   if (lb){ lb.textContent = (LANG === 'en' ? 'ع' : 'EN'); lb.onclick = function(){ setLang(LANG === 'en' ? 'ar' : 'en'); }; }
   window.scrollTo(0,0);
+  if (AD_LOADED) mountAds(); else loadAdCode(mountAds);
 }
 window.addEventListener('hashchange', route);
 (function(){ try{ var m = location.search.match(/[?&]ref=([^&]+)/); if (m){ localStorage.setItem('tbq.ref', decodeURIComponent(m[1])); } }catch(e){} })();
