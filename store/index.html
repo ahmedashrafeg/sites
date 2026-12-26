@@ -918,7 +918,7 @@ function renderApp(id){
     })()+
     '<div class="panel"><h4>الوصف</h4><p>'+esc(app.description||'')+'</p></div>'+
     (function(){ var sh=(app.screenshots||'').split('\n').filter(function(x){ return x.indexOf('http')===0; }); if(!sh.length) return ''; return '<div class="panel"><h4>صور من التطبيق</h4><div class="shots">'+sh.map(function(u){ return '<img src="'+esc(u)+'" alt="" loading="lazy">'; }).join('')+'</div></div>'; })()+
-    '<div class="panel"><h4>التفاصيل</h4><p>التصنيف: '+esc(CATNAME[app.category]||'')+' • النسخة: '+esc(app.version||'')+' • الحجم: '+fmtSize(app.sizeBytes)+' • التحميلات: '+Number(app.downloads||0)+' • المشاهدات: '+Number(app.views||0)+' • المنصة: '+esc(PLATNAME[app.platform||'android']||'أندرويد')+' • المطوّر: '+esc(app.developerName||'—')+'</p>'+
+    '<div class="panel"><h4>التفاصيل</h4><p>التصنيف: '+esc(CATNAME[app.category]||'')+' • النسخة: '+esc(app.version||'')+' • الحجم: '+fmtSize(app.sizeBytes)+' • التحميلات: '+Number(app.downloads||0)+' • المشاهدات: '+Number(app.views||0)+' • المنصة: '+esc(PLATNAME[app.platform||'android']||'أندرويد')+' • المطوّر: '+(app.developerId ? '<a href="#/dev/'+esc(app.developerId)+'" style="color:#8b93ff;font-weight:800">'+esc(app.developerName||'صفحة المطوّر')+'</a>' : esc(app.developerName||'—'))+'</p>'+
       ((app.features||app.website||app.privacyUrl||app.contact||app.ageRating||app.languages) ? '<p>'+
         (app.features ? '<b>المميزات:</b> '+esc(app.features)+'<br>' : '')+
         (app.ageRating ? 'الفئة العمرية: '+esc(app.ageRating)+' • ' : '')+
@@ -2567,6 +2567,7 @@ function renderProfile(){
       '</div>'+
       '<div class="field"><label>نبذة قصيرة (٢٠٠ حرف كحد أقصى)</label><textarea id="dp_bio" rows="3" maxlength="200"></textarea><div class="hint" id="dp_count">0 / 200</div></div>'+
       '<button class="btn primary" id="dp_save">حفظ صفحة المطوّر</button>'+
+      '<a class="btn ghost" id="dp_view" href="#/dev/'+esc(s.uid)+'" style="display:block;text-align:center;margin-top:8px">👁️ شوف صفحتي</a>'+
       '<div class="hint" style="margin-top:8px">الصور بتتصغّر وبتتضغط قبل الرفع. مسموح JPG/PNG/WebP بحد أقصى ٥ ميجا.</div>'+
     '</div>'+
     '<div class="panel"><h4>روابط سريعة</h4>'+
