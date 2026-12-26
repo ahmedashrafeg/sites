@@ -2219,7 +2219,7 @@ function renderDev(uid){
   var v = document.getElementById('view');
   v.innerHTML = '<div class="panel"><h4>صفحة المطور</h4><div id="devp"><div class="hint">بنحمّل…</div></div></div>';
   var q = {structuredQuery:{from:[{collectionId:'apps'}], where:{fieldFilter:{field:{fieldPath:'developerId'}, op:'EQUAL', value:{stringValue:uid}}}, limit:100}};
-  xhr('POST', FS + ':runQuery?key=' + FB.apiKey, q, session() ? session().token : null, function(st, d){
+  xhr('POST', FS + ':runQuery?key=' + FB.apiKey, q, null, function(st, d){
     var box = document.getElementById('devp'); if (!box) return;
     var list = [];
     if (st === 200 && d){ for (var i=0;i<d.length;i++){ if (d[i].document) list.push(docToObj(d[i].document)); } }
