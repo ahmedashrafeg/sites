@@ -119,6 +119,12 @@ header.top{position:sticky;top:0;z-index:40;background:rgba(10,15,29,.86);backdr
 .adslot .adinner{min-height:90px;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:14px}
 @media(max-width:520px){.adslot .adinner{min-height:100px}}
 .adslot .adinner ins,.adslot .adinner iframe{max-width:100%!important}
+.devcover{height:150px;border-radius:16px;background:linear-gradient(135deg,#2a3f7a,#16233f);background-size:cover;background-position:center;margin-bottom:-44px}
+.devhead{display:flex;gap:12px;align-items:flex-end;padding:0 16px 6px}
+.devav{width:88px;height:88px;border-radius:50%;border:3px solid #0f172a;background:linear-gradient(135deg,#6d5efc,#c04cf0);display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:900;color:#fff;overflow:hidden;flex:0 0 auto}
+.devav img{width:100%;height:100%;object-fit:cover;display:block}
+.devbio{font-size:13px;color:var(--dim);margin:8px 0 2px;line-height:1.6}
+@media(max-width:520px){.devcover{height:118px;margin-bottom:-38px}.devav{width:72px;height:72px;font-size:28px;border-width:3px}.devhead{padding:0 10px 4px}}
 .tile{display:grid;place-items:center;font-size:22px;color:#fff;background:var(--grad)}
 .empty{text-align:center;padding:38px 18px;color:var(--dim2);background:var(--card);border:1px dashed #2b3a5c;border-radius:20px}
 .empty .big{font-size:38px;margin-bottom:6px}
@@ -1192,6 +1198,75 @@ function uploadApk(file, onProgress, cb){
   });
 }
 
+/* ---------- صور صفحة المطوّر: ضغط + رفع ---------- */
+function compressImage(file, maxW, maxH, cb){
+  try{
+    var img = new Image();
+    var url = URL.createObjectURL(file);
+    img.onload = function(){
+      var w = img.naturalWidth, h = img.naturalHeight;
+      var r = Math.min(1, maxW / w, maxH / h);
+      var cw = Math.max(1, Math.round(w * r)), ch = Math.max(1, Math.round(h * r));
+      var cv = document.createElement('canvas');
+      cv.width = cw; cv.height = ch;
+      var ctx = cv.getContext('2d');
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(0,0,cw,ch);
+      ctx.drawImage(img, 0, 0, cw, ch);
+      URL.revokeObjectURL(url);
+      if (cv.toBlob){ cv.toBlob(function(bl){ cb(bl); }, 'image/jpeg', 0.82); }
+      else cb(null);
+    };
+    img.onerror = function(){ URL.revokeObjectURL(url); cb(null); };
+    img.src = url;
+  }catch(e){ cb(null); }
+}
+function uploadImage(file, kind, cb){
+  if (!file){ cb('اختار صورة'); return; }
+  var t = String(file.type || '');
+  if (t.indexOf('image/') !== 0){ cb('الملف لازم يكون صورة (JPG أو PNG أو WebP)'); return; }
+  if (file.size > 5 * 1024 * 1024){ cb('الصورة كبيرة — الحد الأقصى ٥ ميجا'); return; }
+  var maxW = kind === 'cover' ? 1200 : 400;
+  var maxH = kind === 'cover' ? 500 : 400;
+  compressImage(file, maxW, maxH, function(blob){
+    var out = blob || file;
+    var ext = blob ? 'jpg' : (t.indexOf('png') >= 0 ? 'png' : 'jpg');
+    var s = session() || {};
+    var nm = 'dev-' + String(s.uid || 'anon') + '-' + kind + '-' + Date.now().toString(36) + '.' + ext;
+    loadUploadCfg(function(cfg){
+      var sbUrl = ((cfg && cfg.sbUrl) || SB_URL).replace(/\/$/,'');
+      var sbKey = (cfg && cfg.sbKey) || SB_KEY;
+      var bucket = (cfg && cfg.sbBucket) || SB_BUCKET;
+      if (sbUrl && sbKey && bucket){
+        var xs = new XMLHttpRequest();
+        xs.open('POST', sbUrl + '/storage/v1/object/' + bucket + '/' + encodeURIComponent(nm));
+        xs.setRequestHeader('Authorization', 'Bearer ' + sbKey);
+        xs.setRequestHeader('Content-Type', 'image/jpeg');
+        xs.setRequestHeader('x-upsert', 'true');
+        xs.onload = function(){
+          if (xs.status === 200 || xs.status === 201) cb(null, sbUrl + '/storage/v1/object/public/' + bucket + '/' + encodeURIComponent(nm));
+          else cb('فشل رفع الصورة (' + xs.status + ')');
+        };
+        xs.onerror = function(){ cb('الرفع مش متاح دلوقتي — جرب تاني'); };
+        xs.send(out);
+        return;
+      }
+      if (!cfg || !cfg.uploadCloud){ cb('الرفع مش مفعّل'); return; }
+      var fd = new FormData();
+      fd.append('file', out, nm);
+      fd.append('upload_preset', cfg.uploadPreset || 'unsigned');
+      var x = new XMLHttpRequest();
+      x.open('POST','https://api.cloudinary.com/v1_1/' + cfg.uploadCloud + '/image/upload');
+      x.onload = function(){
+        var j = null; try{ j = JSON.parse(x.responseText||'{}'); }catch(e){}
+        if (x.status === 200 && j && (j.secure_url || j.url)) cb(null, j.secure_url || j.url);
+        else cb('فشل رفع الصورة (' + x.status + ')');
+      };
+      x.onerror = function(){ cb('الرفع مش متاح دلوقتي — جرب تاني'); };
+      x.send(fd);
+    });
+  });
+}
+
 /* ---------- معالج النشر (٥ خطوات) ---------- */
 var PUB = {step:1, editId:'', data:{}};
 function pubDraftKey(){ var s=session(); return 'tbq.pubdraft.'+((s&&s.uid)||'anon'); }
@@ -2217,7 +2292,7 @@ function countFollowers(devUid, cb){
 }
 function renderDev(uid){
   var v = document.getElementById('view');
-  v.innerHTML = '<div class="panel"><h4>صفحة المطور</h4><div id="devp"><div class="hint">بنحمّل…</div></div></div>';
+  v.innerHTML = '<div id="devp"><div class="hint" style="padding:14px">بنحمّل…</div></div>';
   var q = {structuredQuery:{from:[{collectionId:'apps'}], where:{fieldFilter:{field:{fieldPath:'developerId'}, op:'EQUAL', value:{stringValue:uid}}}, limit:100}};
   xhr('POST', FS + ':runQuery?key=' + FB.apiKey, q, null, function(st, d){
     var box = document.getElementById('devp'); if (!box) return;
@@ -2229,17 +2304,30 @@ function renderDev(uid){
       var name = (dev && dev.name) || fallbackName;
       var verified = !!(dev && dev.verified);
       var bio = (dev && dev.bio) || '';
+      var avatar = (dev && dev.avatarUrl) || '';
+      var cover = (dev && dev.coverUrl) || '';
       countFollowers(uid, function(fn){
         followState(uid, function(following){
+          var s = session();
+          var isOwner = !!(s && s.uid === uid);
+          var av = avatar ? '<img src="'+esc(avatar)+'" alt="'+esc(name)+'">' : esc(String(name||'?').slice(0,1));
+          var coverStyle = cover ? ' style="background-image:url(' + esc(cover) + ')"' : '';
           var rows = pub.length
             ? pub.map(function(a){
-                return '<div style="padding:8px 0;border-top:1px solid var(--line)"><a href="#/app/'+esc(a.id)+'"><b>'+esc(a.name)+'</b>'+(a.verified?' <span style="color:#4ade80;font-size:12px">✓</span>':'')+'</a><div style="font-size:12px;color:var(--dim2)">'+esc(CATNAME[a.category]||'')+' • v'+esc(a.version||'')+' • ⬇ '+Number(a.downloads||0)+'</div></div>';
+                return '<div style="padding:9px 0;border-top:1px solid var(--line)"><a href="#/app/'+esc(a.id)+'"><b>'+esc(a.name)+'</b>'+(a.verified?' <span style="color:#4ade80;font-size:12px">✓</span>':'')+'</a><div style="font-size:12px;color:var(--dim2)">'+esc(CATNAME[a.category]||'')+' • v'+esc(a.version||'')+' • ⬇ '+Number(a.downloads||0)+'</div></div>';
               }).join('')
             : '<div class="hint">مفيش تطبيقات منشورة للمطوّر ده.</div>';
-          box.innerHTML = '<div style="margin-bottom:10px"><b style="font-size:16px">'+esc(name)+(verified?' <span style="color:#4ade80" title="مطوّر موثّق">✓</span>':'')+'</b>'+
+          var btn = isOwner
+            ? '<a class="btn ghost small" href="#/profile" style="margin-top:8px">✏️ تعديل صفحتي</a>'
+            : '<button class="btn ghost small" id="followBtn" data-on="'+(following?'1':'0')+'" style="margin-top:8px">'+(following?'✓ بتتابعه':'+ تابع المطوّر')+'</button>';
+          box.innerHTML = '<div class="panel" style="padding:0 0 12px">'+
+            '<div class="devcover"'+coverStyle+'></div>'+
+            '<div class="devhead"><div class="devav">'+av+'</div></div>'+
+            '<div style="padding:10px 16px 0"><b style="font-size:17px">'+esc(name)+(verified?' <span style="color:#4ade80" title="مطوّر موثّق">✓</span>':'')+'</b>'+
             '<div class="hint">'+pub.length+' تطبيق منشور • '+fn+' متابع</div>'+
-            (bio?'<p style="font-size:12.5px;color:var(--dim2);margin:6px 0">'+esc(bio)+'</p>':'')+
-            '<button class="btn ghost small" id="followBtn" data-on="'+(following?'1':'0')+'" style="margin-top:8px">'+(following?'✓ بتتابعه':'+ تابع المطوّر')+'</button></div>'+rows;
+            (bio?'<div class="devbio">'+esc(bio)+'</div>':'')+
+            btn+'</div></div>'+
+            '<div class="panel"><h4>تطبيقاته</h4>'+rows+'</div>';
           var fb2 = document.getElementById('followBtn');
           if (fb2) fb2.onclick = function(){
             if (!session()){ location.hash = '#/login'; return; }
@@ -2465,6 +2553,20 @@ function renderProfile(){
       '<button class="btn primary" id="p_save">حفظ الاسم</button>'+
       '<div id="p_stats" class="hint" style="margin-top:12px">…</div>'+
     '</div>'+
+    '<div class="panel"><h4>صفحة المطوّر</h4>'+
+      '<div class="msg" id="dpm"></div>'+
+      '<div class="devcover" id="dp_cover" style="height:110px;margin-bottom:10px"></div>'+
+      '<div style="display:flex;gap:12px;align-items:center;margin-bottom:10px">'+
+        '<div class="devav" id="dp_av" style="width:64px;height:64px;font-size:24px;border-width:2px"></div>'+
+        '<div style="flex:1;min-width:0">'+
+          '<label class="btn ghost small" style="display:block;text-align:center;margin-bottom:6px">تغيير الصورة الشخصية<input id="dp_av_file" type="file" accept="image/*" style="display:none"></label>'+
+          '<label class="btn ghost small" style="display:block;text-align:center">تغيير الغلاف<input id="dp_cov_file" type="file" accept="image/*" style="display:none"></label>'+
+        '</div>'+
+      '</div>'+
+      '<div class="field"><label>نبذة قصيرة (٢٠٠ حرف كحد أقصى)</label><textarea id="dp_bio" rows="3" maxlength="200"></textarea><div class="hint" id="dp_count">0 / 200</div></div>'+
+      '<button class="btn primary" id="dp_save">حفظ صفحة المطوّر</button>'+
+      '<div class="hint" style="margin-top:8px">الصور بتتصغّر وبتتضغط قبل الرفع. مسموح JPG/PNG/WebP بحد أقصى ٥ ميجا.</div>'+
+    '</div>'+
     '<div class="panel"><h4>روابط سريعة</h4>'+
       '<a class="btn ghost small" href="/sites/store/tatbeqaty.apk" target="_blank" rel="noopener" style="margin-bottom:8px">⬇ تنزيل تطبيق المتجر — APK</a>'+
       '<a class="btn ghost small" href="#/mine" style="margin-bottom:8px">مكتبتي (المفضلة وسجل التحميلات)</a>'+
@@ -2480,6 +2582,54 @@ function renderProfile(){
       else showMsg('pm','الحفظ فشل ('+st+')','err');
     });
   };
+  (function initDevProfile(){
+    var DP = {avatar:'', cover:'', verified:false};
+    function paint(){
+      var av = document.getElementById('dp_av'), cv = document.getElementById('dp_cover');
+      if (av) av.innerHTML = DP.avatar ? '<img src="'+esc(DP.avatar)+'" alt="">' : esc(String((s.name||s.email||'?')).slice(0,1));
+      if (cv){ cv.style.backgroundImage = DP.cover ? 'url(' + DP.cover + ')' : ''; }
+    }
+    devDocGet(s.uid, function(dev){
+      if (dev){ DP.avatar = dev.avatarUrl || ''; DP.cover = dev.coverUrl || ''; DP.verified = !!dev.verified; }
+      var b = document.getElementById('dp_bio');
+      if (b){ b.value = (dev && dev.bio) || ''; var c = document.getElementById('dp_count'); if (c) c.textContent = b.value.length + ' / 200'; }
+      paint();
+    });
+    var bioEl = document.getElementById('dp_bio');
+    if (bioEl) bioEl.oninput = function(){ var c = document.getElementById('dp_count'); if (c) c.textContent = bioEl.value.length + ' / 200'; };
+    var avFile = document.getElementById('dp_av_file');
+    if (avFile) avFile.onchange = function(){
+      var f = this.files && this.files[0]; if (!f) return;
+      showMsg('dpm','بنرفع الصورة…','');
+      uploadImage(f, 'avatar', function(err, url){
+        if (err){ showMsg('dpm', err, 'err'); return; }
+        DP.avatar = url; paint(); showMsg('dpm','الصورة اتجهزت — اضغط حفظ','ok');
+      });
+    };
+    var cvFile = document.getElementById('dp_cov_file');
+    if (cvFile) cvFile.onchange = function(){
+      var f = this.files && this.files[0]; if (!f) return;
+      showMsg('dpm','بنرفع الغلاف…','');
+      uploadImage(f, 'cover', function(err, url){
+        if (err){ showMsg('dpm', err, 'err'); return; }
+        DP.cover = url; paint(); showMsg('dpm','الغلاف اتجهز — اضغط حفظ','ok');
+      });
+    };
+    var save = document.getElementById('dp_save');
+    if (save) save.onclick = function(){
+      var bio = (document.getElementById('dp_bio').value || '').trim().slice(0,200);
+      save.disabled = true;
+      devDocGet(s.uid, function(dev){
+        var fields = {name:(s.name||s.email||'مطوّر'), bio:bio, avatarUrl:DP.avatar||'', coverUrl:DP.cover||'', updatedAt:new Date().toISOString()};
+        if (!dev) fields.verified = false;
+        xhr('PATCH', FS+'/devs/'+encodeURIComponent(s.uid)+'?key='+FB.apiKey, {fields:fsFields(fields)}, s.token, function(st){
+          save.disabled = false;
+          if (st === 200){ showMsg('dpm','اتحفظ ✅ — صفحتك اتحدّثت','ok'); logAudit('dev.profile.update', s.uid, 'avatar='+(DP.avatar?'1':'0')+' cover='+(DP.cover?'1':'0')); }
+          else showMsg('dpm','الحفظ فشل ('+st+')','err');
+        });
+      });
+    };
+  })();
   listMyApps(function(mine){ listFavorites(function(favs){ listDownloads(function(dls){
     var box = document.getElementById('p_stats');
     if (!box) return;
