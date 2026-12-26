@@ -3764,7 +3764,7 @@ function createJob(doc, cb){
   })};
   xhr('PATCH', FS+'/jobs/'+id+'?key='+FB.apiKey, body, s.token, function(st){
     if (st !== 200){ cb('فشل إرسال الطلب ('+st+')'); return; }
-    createNotification({audience:'devs', type:'job', title:'طلب جديد في السوق', body:(doc.title||'').slice(0,120), ref:id, createdAt:now});
+    createNotification({audience:'all', type:'job', title:'طلب جديد في سوق الطلبات', body:'«'+(doc.title||'').slice(0,100)+'» — شوفه في «اطلب مبرمجًا»', ref:id, createdAt:now});
     cb(null, id);
   });
 }
