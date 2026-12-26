@@ -2293,7 +2293,7 @@ function countFollowers(devUid, cb){
 function renderDev(uid){
   var v = document.getElementById('view');
   v.innerHTML = '<div id="devp"><div class="hint" style="padding:14px">بنحمّل…</div></div>';
-  var q = {structuredQuery:{from:[{collectionId:'apps'}], where:{fieldFilter:{field:{fieldPath:'developerId'}, op:'EQUAL', value:{stringValue:uid}}}, limit:100}};
+  var q = {structuredQuery:{from:[{collectionId:'apps'}], where:{compositeFilter:{op:'AND', filters:[{fieldFilter:{field:{fieldPath:'status'}, op:'EQUAL', value:{stringValue:'published'}}}, {fieldFilter:{field:{fieldPath:'developerId'}, op:'EQUAL', value:{stringValue:uid}}}]}}, limit:100}};
   xhr('POST', FS + ':runQuery?key=' + FB.apiKey, q, null, function(st, d){
     var box = document.getElementById('devp'); if (!box) return;
     var list = [];
@@ -2620,9 +2620,11 @@ function renderProfile(){
       var bio = (document.getElementById('dp_bio').value || '').trim().slice(0,200);
       save.disabled = true;
       devDocGet(s.uid, function(dev){
-        var fields = {name:(s.name||s.email||'مطوّر'), bio:bio, avatarUrl:DP.avatar||'', coverUrl:DP.cover||'', updatedAt:new Date().toISOString()};
-        if (!dev) fields.verified = false;
-        xhr('PATCH', FS+'/devs/'+encodeURIComponent(s.uid)+'?key='+FB.apiKey, {fields:fsFields(fields)}, s.token, function(st){
+        var nm = (s.name || (dev && dev.name) || s.email || 'مطوّر');
+        var fields = {name:nm, bio:bio, avatarUrl:DP.avatar||'', coverUrl:DP.cover||'', updatedAt:new Date().toISOString()};
+        var mask = '&updateMask.fieldPaths=name&updateMask.fieldPaths=bio&updateMask.fieldPaths=avatarUrl&updateMask.fieldPaths=coverUrl&updateMask.fieldPaths=updatedAt';
+        if (!dev){ fields.verified = false; mask += '&updateMask.fieldPaths=verified'; }
+        xhr('PATCH', FS+'/devs/'+encodeURIComponent(s.uid)+'?key='+FB.apiKey+mask, {fields:fsFields(fields)}, s.token, function(st){
           save.disabled = false;
           if (st === 200){ showMsg('dpm','اتحفظ ✅ — صفحتك اتحدّثت','ok'); logAudit('dev.profile.update', s.uid, 'avatar='+(DP.avatar?'1':'0')+' cover='+(DP.cover?'1':'0')); }
           else showMsg('dpm','الحفظ فشل ('+st+')','err');
